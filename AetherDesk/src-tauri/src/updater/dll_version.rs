@@ -119,16 +119,64 @@ pub fn read_file_version(path: &Path) -> Option<(u16, u16, u16)> {
     read_file_version_with_error(path).ok()
 }
 
-/// Non-Windows stub: no readable PE version.
+/// Linux: read the version from a sidecar `version.txt` next to the `.so`,
+/// or from the ELF SONAME if the sidecar is absent. The sidecar is a single
+/// line `x.y.z\n` written by the AetherPreload CMake build.
 #[cfg(not(windows))]
-fn read_file_version_with_error(_path: &Path) -> Result<(u16, u16, u16), Option<u32>> {
+fn read_file_version_with_error(path: &Path) -> Result<(u16, u16, u16), Option<u32>> {
+    // Strategy 1: look for version.txt next to the .so file.
+    let version_txt = path.with_file_name("version.txt");
+    if let Ok(content) = std::fs::read_to_string(&version_txt) {
+        if let Some(ver) = parse_version_string(content.trim()) {
+            return Ok(ver);
+        }
+    }
+
+    // Strategy 2: look for version.txt in the same directory.
+    if let Some(parent) = path.parent() {
+        let dir_version = parent.join("version.txt");
+        if dir_version != version_txt {
+            if let Ok(content) = std::fs::read_to_string(&dir_version) {
+                if let Some(ver) = parse_version_string(content.trim()) {
+                    return Ok(ver);
+                }
+            }
+        }
+    }
+
+    // Strategy 3: try to extract version from the .so filename itself.
+    // e.g. libaether_preload.so.1.1.1 -> 1.1.1
+    if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+        // Look for .so.x.y.z pattern.
+        if let Some(pos) = name.find(".so.") {
+            let ver_part = &name[pos + 4..];
+            if let Some(ver) = parse_version_string(ver_part) {
+                return Ok(ver);
+            }
+        }
+    }
+
     Err(None)
 }
 
-/// Non-Windows stub: no readable PE version.
+/// Parse a "major.minor.patch" version string into a tuple.
 #[cfg(not(windows))]
-pub fn read_file_version(_path: &Path) -> Option<(u16, u16, u16)> {
-    None
+fn parse_version_string(s: &str) -> Option<(u16, u16, u16)> {
+    let parts: Vec<&str> = s.split('.').collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let major: u16 = parts[0].parse().ok()?;
+    let minor: u16 = parts[1].parse().ok()?;
+    let patch: u16 = parts[2].parse().ok()?;
+    Some((major, minor, patch))
+}
+
+/// Linux: read the AetherPreload version from a sidecar version.txt or from
+/// the .so filename version suffix.
+#[cfg(not(windows))]
+pub fn read_file_version(path: &Path) -> Option<(u16, u16, u16)> {
+    read_file_version_with_error(path).ok()
 }
 
 /// Probes the 3 XInput-only binaries in the Steam directory and returns a
