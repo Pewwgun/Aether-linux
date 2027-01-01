@@ -61,9 +61,7 @@ pub fn cutoff_key_12h_before_now() -> String {
 
 #[cfg(not(target_os = "windows"))]
 pub fn cutoff_key_12h_before_now() -> String {
-    // Non-Windows Desk builds are not a shipping target; with this stub the
-    // stamp filter keeps every line of the files it is given.
-    "0000-01-01 00:00:00".to_string()
+    crate::util::time::local_datetime_minus_hours(STEAM_WINDOW_HOURS as u64)
 }
 
 /// The Steam client logs the bundle asks for (each also always tried as a

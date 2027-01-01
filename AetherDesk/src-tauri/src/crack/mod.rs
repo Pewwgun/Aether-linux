@@ -18,11 +18,8 @@ pub mod recovery;
 
 use crate::core::backup::GameBackup;
 use std::path::{Path, PathBuf};
-#[cfg(target_os = "windows")]
 use std::process::{Child, ExitStatus};
-#[cfg(target_os = "windows")]
 use std::thread;
-#[cfg(target_os = "windows")]
 use std::time::{Duration, Instant};
 
 /// Human-readable summary of one crack application run.
@@ -104,7 +101,6 @@ pub(crate) fn launch_patch_installer(source: &Path, game_root: &Path) -> Result<
 const PATCH_INSTALLER_BUDGET: Duration = Duration::from_secs(180);
 
 /// Interval between two liveness probes of the installer process.
-#[cfg(target_os = "windows")]
 const PATCH_INSTALLER_POLL: Duration = Duration::from_millis(50);
 
 /// Waits for `child` to exit, polling until `budget` elapses.
@@ -112,7 +108,6 @@ const PATCH_INSTALLER_POLL: Duration = Duration::from_millis(50);
 /// The child keeps running when the budget runs out: the user may still be
 /// working in the installer window, and killing it could leave the game half
 /// patched.
-#[cfg(target_os = "windows")]
 pub(crate) fn poll_child_exit(child: &mut Child, budget: Duration) -> Result<ExitStatus, String> {
     let deadline = Instant::now() + budget;
     loop {
@@ -130,7 +125,6 @@ pub(crate) fn poll_child_exit(child: &mut Child, budget: Duration) -> Result<Exi
 }
 
 /// Translate an installer's process status into the pipeline outcome.
-#[cfg(target_os = "windows")]
 pub(crate) fn installer_exit_result(status: std::process::ExitStatus) -> Result<(), String> {
     if status.success() {
         Ok(())

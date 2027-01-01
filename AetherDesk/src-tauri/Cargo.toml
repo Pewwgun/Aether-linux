@@ -63,6 +63,10 @@ windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32
 # the 0.48 chain. Only the stable RegKey API is used (predef/open_subkey/get_value).
 winreg = "0.55"
 
+[target.'cfg(not(windows))'.dependencies]
+# getuid() for the machine-bound secret key derivation (secure_storage.rs).
+libc = "0.2"
+
 [dev-dependencies]
 tempfile = "3"
 # Only tests touch it: fake stale mtimes for the Steam log freshness gate.

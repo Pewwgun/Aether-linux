@@ -23,10 +23,18 @@ use std::path::{Path, PathBuf};
 /// fresh installs behave like previous releases when auto-detection finds
 /// nothing. Also used to recognise a stale never-configured value that the
 /// startup self-heal may replace with a detected installation.
+/// Historical install location (Windows). On Linux/Steam Deck the default is
+/// `~/.local/share/Steam` (native client) or `~/.steam/steam` (symlink).
+#[cfg(target_os = "windows")]
 pub const LEGACY_DEFAULT_STEAM_PATH: &str = r"C:\Program Files (x86)\Steam";
+#[cfg(not(target_os = "windows"))]
+pub const LEGACY_DEFAULT_STEAM_PATH: &str = "~/.local/share/Steam";
 
 /// Sentinel file that must exist inside a valid Steam root.
+#[cfg(target_os = "windows")]
 pub const STEAM_EXE_FILE_NAME: &str = "steam.exe";
+#[cfg(not(target_os = "windows"))]
+pub const STEAM_EXE_FILE_NAME: &str = "steam.sh";
 
 /// Why a configured Steam path cannot be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,8 +64,10 @@ impl SteamPathError {
                 raw.trim()
             ),
             SteamPathError::MissingSteamExe => format!(
-                "steam.exe was not found in {}. Select the folder that contains steam.exe.",
-                raw.trim()
+                "{} was not found in {}. Select the folder that contains {}.",
+                STEAM_EXE_FILE_NAME,
+                raw.trim(),
+                STEAM_EXE_FILE_NAME
             ),
         }
     }
@@ -238,6 +248,7 @@ fn steam_path_from_running_process() -> Option<PathBuf> {
 
 /// Historical and common install locations. Environment-driven roots first
 /// (they follow the OS), then fixed drive guesses for custom installs.
+#[cfg(target_os = "windows")]
 fn well_known_candidates() -> Vec<PathBuf> {
     let mut candidates = Vec::new();
     for env_key in ["ProgramFiles(x86)", "ProgramFiles", "ProgramW6432"] {
@@ -250,6 +261,32 @@ fn well_known_candidates() -> Vec<PathBuf> {
         candidates.push(PathBuf::from(format!(r"{drive}:\Steam")));
         candidates.push(PathBuf::from(format!(r"{drive}:\Games\Steam")));
     }
+    candidates
+}
+
+/// Linux/Steam Deck well-known Steam locations. The native Steam client on
+/// SteamOS (Steam Deck) lives under `~/.local/share/Steam`; the `~/.steam/steam`
+/// symlink and Flatpak paths are also probed.
+#[cfg(not(target_os = "windows"))]
+fn well_known_candidates() -> Vec<PathBuf> {
+    let mut candidates = Vec::new();
+    if let Some(home) = dirs::home_dir() {
+        // Native Steam client (SteamOS / Steam Deck default).
+        candidates.push(home.join(".local/share/Steam"));
+        // Common symlink maintained by the Steam installer.
+        candidates.push(home.join(".steam/steam"));
+        // Older Ubuntu/Debian package location.
+        candidates.push(home.join(".steam/debian-installation"));
+        // Flatpak Steam location.
+        candidates.push(home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam"));
+        // Snap Steam location.
+        candidates.push(home.join("snap/steam/common/.local/share/Steam"));
+    }
+    if let Ok(data) = std::env::var("XDG_DATA_HOME") {
+        candidates.push(PathBuf::from(data).join("Steam"));
+    }
+    candidates.push(PathBuf::from("/usr/share/steam"));
+    candidates.push(PathBuf::from("/usr/lib/steam"));
     candidates
 }
 
@@ -340,10 +377,18 @@ mod tests {
 
     #[test]
     fn legacy_default_matches_case_and_separator_insensitively() {
-        assert!(is_legacy_default_path(r"C:\Program Files (x86)\Steam"));
-        assert!(is_legacy_default_path(r"  c:\program files (x86)\steam\  "));
-        assert!(is_legacy_default_path("C:/Program Files (x86)/Steam"));
-        assert!(!is_legacy_default_path(r"D:\Steam"));
+        #[cfg(target_os = "windows")]
+        {
+            assert!(is_legacy_default_path(r"C:\Program Files (x86)\Steam"));
+            assert!(is_legacy_default_path(r"  c:\program files (x86)\steam\  "));
+            assert!(is_legacy_default_path("C:/Program Files (x86)/Steam"));
+            assert!(!is_legacy_default_path(r"D:\Steam"));
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            assert!(is_legacy_default_path("~/.local/share/Steam"));
+            assert!(is_legacy_default_path("  ~/.local/share/Steam  "));
+        }
         assert!(!is_legacy_default_path(""));
     }
 

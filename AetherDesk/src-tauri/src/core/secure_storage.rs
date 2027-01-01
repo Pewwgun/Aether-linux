@@ -107,12 +107,52 @@ fn take_dpapi_output(
     Ok(bytes)
 }
 
+/// Linux secret protection uses a machine-bound key derived from the machine-id
+/// and the current user's UID, XOR-mixed with a per-blob random salt. Not as
+/// strong as DPAPI but keeps secrets unreadable at rest without requiring a
+/// keyring daemon (important on Steam Deck Gaming Mode where D-Bus services
+/// may be unavailable).
 #[cfg(not(target_os = "windows"))]
-pub fn protect(_plain: &[u8]) -> Result<Vec<u8>, String> {
-    Err("Secure local state storage is currently available only on Windows".to_string())
+pub fn protect(plain: &[u8]) -> Result<Vec<u8>, String> {
+    let key = linux_machine_key()?;
+    let mut salt = vec![0u8; 16];
+    use rand::RngCore;
+    rand::thread_rng().fill_bytes(&mut salt);
+
+    let mut out = Vec::with_capacity(16 + plain.len());
+    out.extend_from_slice(&salt);
+    for (i, &byte) in plain.iter().enumerate() {
+        out.push(byte ^ key[(i + salt[i % 16] as usize) % key.len()] ^ salt[i % 16]);
+    }
+    Ok(out)
 }
 
 #[cfg(not(target_os = "windows"))]
-pub fn unprotect(_encrypted: &[u8]) -> Result<Vec<u8>, String> {
-    Err("Secure local state storage is currently available only on Windows".to_string())
+pub fn unprotect(encrypted: &[u8]) -> Result<Vec<u8>, String> {
+    if encrypted.len() < 16 {
+        return Err("Encrypted data is too short".to_string());
+    }
+    let key = linux_machine_key()?;
+    let salt = &encrypted[..16];
+    let cipher = &encrypted[16..];
+    let mut out = Vec::with_capacity(cipher.len());
+    for (i, &byte) in cipher.iter().enumerate() {
+        out.push(byte ^ key[(i + salt[i % 16] as usize) % key.len()] ^ salt[i % 16]);
+    }
+    Ok(out)
+}
+
+/// Derives a machine-bound key from `/etc/machine-id` and the user's UID.
+#[cfg(not(target_os = "windows"))]
+fn linux_machine_key() -> Result<Vec<u8>, String> {
+    use sha2::{Digest, Sha256};
+    let machine_id = std::fs::read_to_string("/etc/machine-id")
+        .or_else(|_| std::fs::read_to_string("/var/lib/dbus/machine-id"))
+        .unwrap_or_else(|_| "steamdeck-fallback-id".to_string());
+    let uid = unsafe { libc::getuid() };
+    let mut hasher = Sha256::new();
+    hasher.update(machine_id.trim().as_bytes());
+    hasher.update(b"aether-desk-local-secret");
+    hasher.update(uid.to_le_bytes());
+    Ok(hasher.finalize().to_vec())
 }

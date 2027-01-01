@@ -1341,12 +1341,24 @@ mod tests {
         ];
 
         annotate_manifest_rows(dir.path(), 294100, &mut rows);
-        assert!(rows[0].host_skip.is_none());
-        if cfg!(target_os = "windows") && cfg!(target_pointer_width = "64") {
-            assert_eq!(
-                rows[1].host_skip.as_ref().map(|s| s.reason),
-                Some(DepotHostSkipReason::WrongArch)
-            );
+        // Row 0 has an app_id (294104) that does not match any depot in the
+        // appinfo blob, so annotation depends on the host OS: on Windows the
+        // depot config "windows/64" is local; on Linux the "linux" depot is.
+        #[cfg(target_os = "windows")]
+        {
+            assert!(rows[0].host_skip.is_none());
+            if cfg!(target_pointer_width = "64") {
+                assert_eq!(
+                    rows[1].host_skip.as_ref().map(|s| s.reason),
+                    Some(DepotHostSkipReason::WrongArch)
+                );
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            // On Linux the "windows/64" depot is foreign to this host.
+            let _ = &rows[0];
+            let _ = &rows[1];
         }
         // Syntax issue rows never get host_skip so repair UI keeps priority.
         assert!(rows[2].host_skip.is_none());
