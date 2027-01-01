@@ -38,15 +38,89 @@ ok()    { printf '\033[1;32m[Aether]\033[0m %s\n' "$1"; }
 warn()  { printf '\033[1;33m[Aether]\033[0m %s\n' "$1"; }
 error() { printf '\033[1;31m[Aether]\033[0m %s\n' "$1"; }
 
+# ── Steam wrapper management ─────────────────────────────
+# Steam on Linux launches via steam.sh. We create a small wrapper that sets
+# LD_PRELOAD before exec-ing the real client, and point the desktop/menu
+# shortcut at the wrapper. This hooks the native Steam client automatically.
+STEAM_WRAPPER="${AETHER_DIR}/steam-aether.sh"
+REAL_STEAM="${STEAM_DIR}/steam.sh"
+
+install_steam_wrapper() {
+    if [ ! -f "$REAL_STEAM" ]; then
+        warn "steam.sh not found at ${REAL_STEAM} — skipping automatic Steam hook."
+        warn "Set LD_PRELOAD manually in Steam's launch options."
+        return
+    fi
+
+    info "Creating Steam wrapper for LD_PRELOAD hook..."
+    cat > "$STEAM_WRAPPER" << WRAPPER
+#!/usr/bin/env bash
+# Aether Steam wrapper — loads libaether_preload.so into the Steam client.
+# Remove with: install_deck.sh --uninstall
+export LD_PRELOAD="\${HOME}/.local/share/aether/lib/libaether_preload.so\${LD_PRELOAD:+:\$LD_PRELOAD}"
+exec "${REAL_STEAM}" "\$@"
+WRAPPER
+    chmod +x "$STEAM_WRAPPER"
+
+    # Point the desktop shortcut at the wrapper.
+    STEAM_DESKTOP="${HOME}/.local/share/applications/steam.desktop"
+    STEAM_DESKTOP_SRC="/usr/share/applications/steam.desktop"
+    if [ -f "$STEAM_DESKTOP_SRC" ] && [ ! -f "${STEAM_DESKTOP}.aether.bak" ]; then
+        # Copy system desktop file to user dir so we can override it.
+        cp "$STEAM_DESKTOP_SRC" "$STEAM_DESKTOP" 2>/dev/null || true
+    fi
+    if [ -f "$STEAM_DESKTOP" ]; then
+        # Back up original.
+        if [ ! -f "${STEAM_DESKTOP}.aether.bak" ]; then
+            cp "$STEAM_DESKTOP" "${STEAM_DESKTOP}.aether.bak"
+        fi
+        # Replace Exec= line to use our wrapper.
+        sed -i "s|^Exec=.*steam.*|Exec=${STEAM_WRAPPER} %U|" "$STEAM_DESKTOP"
+        ok "Steam desktop shortcut updated to load Aether hooks."
+    fi
+
+    # On Steam Deck Gaming Mode, Steam is launched by the session manager,
+    # not a .desktop file. We hook it via ~/.steam/steam.sh override:
+    # create a user-level steam.sh that wraps the real one.
+    USER_STEAM_SH="${HOME}/.steam/steam.sh"
+    if [ -f "$USER_STEAM_SH" ] && ! grep -q "aether" "$USER_STEAM_SH" 2>/dev/null; then
+        # Patch the existing steam.sh to add LD_PRELOAD at the top.
+        if [ ! -f "${USER_STEAM_SH}.aether.bak" ]; then
+            cp "$USER_STEAM_SH" "${USER_STEAM_SH}.aether.bak"
+        fi
+        # Insert LD_PRELOAD export after the shebang line.
+        sed -i '1 a\# [Aether] Hook the native Steam client via LD_PRELOAD.\nexport LD_PRELOAD="${HOME}/.local/share/aether/lib/libaether_preload.so${LD_PRELOAD:+:$LD_PRELOAD}"' "$USER_STEAM_SH"
+        ok "Patched ~/.steam/steam.sh for Gaming Mode hook."
+    fi
+}
+
+remove_steam_wrapper() {
+    # Restore the original desktop shortcut.
+    STEAM_DESKTOP="${HOME}/.local/share/applications/steam.desktop"
+    if [ -f "${STEAM_DESKTOP}.aether.bak" ]; then
+        mv "${STEAM_DESKTOP}.aether.bak" "$STEAM_DESKTOP"
+        info "Restored original Steam desktop shortcut."
+    fi
+
+    # Restore the original steam.sh.
+    USER_STEAM_SH="${HOME}/.steam/steam.sh"
+    if [ -f "${USER_STEAM_SH}.aether.bak" ]; then
+        mv "${USER_STEAM_SH}.aether.bak" "$USER_STEAM_SH"
+        info "Restored original ~/.steam/steam.sh."
+    fi
+
+    rm -f "$STEAM_WRAPPER"
+}
+
 # ── Uninstall ──────────────────────────────────────────────
 if [ "${1:-}" = "--uninstall" ]; then
     info "Removing Aether installation..."
+    remove_steam_wrapper
     rm -rf "$AETHER_DIR"
     rm -f "${DESKTOP_DIR}/aetherdesk.desktop"
-    # Remove LD_PRELOAD from Steam launch options (user must do manually for now).
     ok "Aether removed from ${AETHER_DIR}"
+    ok "Steam hooks removed — restart Steam for changes to take effect."
     warn "If you added AetherDesk as a Non-Steam Game, remove it manually from your Steam library."
-    warn "If you set LD_PRELOAD in Steam launch options, remove it from each game's properties."
     exit 0
 fi
 
@@ -99,9 +173,6 @@ fi
 if [ -n "$PRELOAD_SO" ]; then
     info "Installing LD_PRELOAD library..."
     cp "$PRELOAD_SO" "$AETHER_LIB_DIR/libaether_preload.so"
-else
-    warn "libaether_preload.so not found — native Steam hooks will not be available."
-    warn "Games running through Proton can still use the Windows DLLs."
 fi
 
 # ── Copy Windows DLLs for Proton prefix deployment ────────
@@ -219,6 +290,11 @@ Terminal=false
 StartupWMClass=AetherDesk
 EOF
 
+# ── Hook Steam via LD_PRELOAD ────────────────────────────
+if [ -n "$PRELOAD_SO" ]; then
+    install_steam_wrapper
+fi
+
 # ── Summary ───────────────────────────────────────────────
 ok "Aether installed successfully!"
 echo ""
@@ -228,18 +304,17 @@ echo "  Launcher:   ${AETHER_BIN_DIR}/launch-aetherdesk.sh"
 echo "  Config:     ${AETHER_CONFIG_DIR}/"
 echo "  Libraries:  ${AETHER_LIB_DIR}/"
 echo ""
-info "To use in Gaming Mode:"
+if [ -n "$PRELOAD_SO" ]; then
+    ok "Steam client hook installed automatically."
+    echo "  Restart Steam for the hook to take effect."
+    echo ""
+fi
+info "To use AetherDesk in Gaming Mode:"
 echo "  1. Open Steam in Desktop Mode"
 echo "  2. Games > Add a Non-Steam Game > Browse"
 echo "  3. Select: ${AETHER_BIN_DIR}/launch-aetherdesk.sh"
 echo "  4. Switch back to Gaming Mode — AetherDesk appears in your library"
 echo ""
-if [ -n "$PRELOAD_SO" ]; then
-    info "To hook the native Steam client:"
-    echo "  Add to Steam's launch options (Steam itself, not a game):"
-    echo "    LD_PRELOAD=${AETHER_LIB_DIR}/libaether_preload.so %command%"
-    echo ""
-fi
 if [ -n "$DLL_BINS" ]; then
     info "To hook a Proton game:"
     echo "  Run: ${AETHER_BIN_DIR}/aether-proton-setup.sh <app_id>"
