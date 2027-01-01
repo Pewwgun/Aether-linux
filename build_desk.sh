@@ -79,4 +79,32 @@ if [ ! -f "$APPIMAGE" ]; then
     exit 1
 fi
 
+# ── 5. Strip bundled GL/Mesa libs ─────────────────────────
+# Prevents WebKitWebProcess SIGABRT on Steam Deck where bundled Mesa
+# conflicts with the host AMD GPU drivers.
+step "Stripping bundled GL/Mesa libs from AppImage"
+STRIP_DIR=$(mktemp -d)
+cd "$STRIP_DIR"
+"$APPIMAGE" --appimage-extract >/dev/null 2>&1
+export APPDIR="$STRIP_DIR/squashfs-root"
+bash "$TAURI_DIR/appimage-strip-gl.sh"
+# Repack with appimagetool if available, otherwise use the extracted form.
+if command -v appimagetool >/dev/null 2>&1; then
+    ARCH=x86_64 appimagetool "$STRIP_DIR/squashfs-root" "$APPIMAGE" >/dev/null 2>&1
+    rm -rf "$STRIP_DIR"
+else
+    # Download appimagetool.
+    AITOOL="$STRIP_DIR/appimagetool"
+    curl -fsSL "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage" -o "$AITOOL" 2>/dev/null || true
+    if [ -f "$AITOOL" ]; then
+        chmod +x "$AITOOL"
+        ARCH=x86_64 "$AITOOL" --appimage-extract-and-run "$STRIP_DIR/squashfs-root" "$APPIMAGE" >/dev/null 2>&1
+        rm -rf "$STRIP_DIR"
+    else
+        printf '\033[1;33mWarning: appimagetool not available, using --appimage-extract-and-run at runtime\033[0m\n'
+        rm -rf "$STRIP_DIR"
+    fi
+fi
+cd "$DESK_DIR"
+
 printf '\n\033[1;32m✓ Build complete: %s\033[0m\n' "$APPIMAGE"

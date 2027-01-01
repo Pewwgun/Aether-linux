@@ -220,15 +220,20 @@ DIR="$(cd "$(dirname "$0")" && pwd)"
 # Force X11 backend for Gamescope compatibility in Gaming Mode.
 export GDK_BACKEND=x11
 
-# Disable WebKit compositing to avoid rendering issues under Gamescope.
+# Prevent WebKitWebProcess crashes from bundled Mesa/GL conflicting with host GPU.
 export WEBKIT_DISABLE_COMPOSITING_MODE=1
+export WEBKIT_DISABLE_DMABUF_RENDERER=1
+
+# Tell the AppImage not to override the host's GL/EGL/Vulkan drivers.
+export APPIMAGE_GL_UNLOAD=1
 
 # Scale for Steam Deck 1280x800 display.
 export GDK_SCALE=1
 
 # AppImage needs FUSE or --appimage-extract-and-run on SteamOS.
 if [ -f "$DIR/AetherDesk.AppImage" ]; then
-    exec "$DIR/AetherDesk.AppImage" --appimage-extract-and-run "$@"
+    exec env -u LIBGL_DRIVERS_PATH -u LIBVA_DRIVERS_PATH \
+        "$DIR/AetherDesk.AppImage" --appimage-extract-and-run "$@"
 else
     exec "$DIR/AetherDesk" "$@"
 fi
