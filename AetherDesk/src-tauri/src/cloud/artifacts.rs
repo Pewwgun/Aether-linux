@@ -689,7 +689,7 @@ mod tests {
         let src_dir = tmp.path().join("incoming");
         fs::create_dir_all(steam_root.join("config").join("stplug-in")).unwrap();
         fs::create_dir_all(steam_root.join("depotcache")).unwrap();
-        fs::write(steam_root.join("steam.exe"), b"MZ").unwrap();
+        fs::write(steam_root.join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"MZ").unwrap();
         fs::create_dir_all(&src_dir).unwrap();
 
         let lua_path = src_dir.join("620.lua");

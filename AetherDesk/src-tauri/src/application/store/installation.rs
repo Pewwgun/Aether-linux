@@ -381,7 +381,7 @@ mod tests {
     #[test]
     fn pre_commit_completeness_gate_rejects_missing_pin_and_accepts_bundled_or_local() {
         let steam = tempfile::tempdir().expect("temp steam dir");
-        std::fs::write(steam.path().join("steam.exe"), b"fake-steam").expect("steam.exe");
+        std::fs::write(steam.path().join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"fake-steam").expect("steam.exe");
         std::fs::create_dir_all(steam.path().join("depotcache")).expect("depotcache");
         let steam_path = steam.path().display().to_string();
 

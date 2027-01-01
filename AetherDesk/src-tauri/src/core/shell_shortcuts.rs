@@ -354,12 +354,13 @@ mod tests {
 
     #[test]
     fn helper_exe_detection_matches_updater_and_uninstaller_case_insensitively() {
-        assert!(is_helper_exe_name(Path::new(r"C:\tmp\aether_updater.exe")));
+        // Use forward slashes so file_name() works on both Windows and Linux.
+        assert!(is_helper_exe_name(Path::new("C:/tmp/aether_updater.exe")));
         assert!(is_helper_exe_name(Path::new(
-            r"C:\tmp\AETHER_UNINSTALLER.EXE"
+            "C:/tmp/AETHER_UNINSTALLER.EXE"
         )));
         assert!(!is_helper_exe_name(Path::new(
-            r"C:\AetherDesk\AetherDesk.exe"
+            "C:/AetherDesk/AetherDesk.exe"
         )));
     }
 
@@ -376,26 +377,26 @@ mod tests {
     fn validate_shortcut_source_rejects_helpers_and_protected_roots() {
         let valid_location = InstallLocationStatus {
             valid: true,
-            install_root: r"C:\Games\AetherDesk".to_string(),
+            install_root: "C:/Games/AetherDesk".to_string(),
             protected_folder: None,
         };
         let protected_location = InstallLocationStatus {
             valid: false,
-            install_root: r"C:\Users\Giulia\Desktop".to_string(),
+            install_root: "C:/Users/Giulia/Desktop".to_string(),
             protected_folder: Some("Desktop".to_string()),
         };
 
         assert!(
-            validate_shortcut_source(Path::new(r"C:\tmp\aether_updater.exe"), &valid_location)
+            validate_shortcut_source(Path::new("C:/tmp/aether_updater.exe"), &valid_location)
                 .is_err()
         );
         assert!(validate_shortcut_source(
-            Path::new(r"C:\Users\Giulia\Desktop\AetherDesk.exe"),
+            Path::new("C:/Users/Giulia/Desktop/AetherDesk.exe"),
             &protected_location
         )
         .is_err());
         assert!(validate_shortcut_source(
-            Path::new(r"C:\Games\AetherDesk\AetherDesk.exe"),
+            Path::new("C:/Games/AetherDesk/AetherDesk.exe"),
             &valid_location
         )
         .is_ok());

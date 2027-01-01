@@ -206,8 +206,46 @@ fn ensure_steam_cdp_marker_junction(steam_path: &str) {
     }
 }
 
+/// On Linux, Steam's CEF browser exposes a Chrome DevTools Protocol debug
+/// port. The marker file `.cef-enable-remote-debugging` in the Steam root
+/// enables this, just like the junction on Windows. On Linux we create a
+/// regular empty file (no junction/symlink needed).
 #[cfg(not(windows))]
-fn ensure_steam_cdp_marker_junction(_steam_path: &str) {}
+fn ensure_steam_cdp_marker_junction(steam_path: &str) {
+    use std::path::Path;
+
+    let trimmed = steam_path.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let root = Path::new(trimmed);
+    if !root.is_dir() {
+        return;
+    }
+    let marker = root.join(".cef-enable-remote-debugging");
+    if marker.exists() {
+        return;
+    }
+
+    // On Linux, an empty file (or directory) at this path is sufficient to
+    // enable CEF remote debugging. Steam checks for its existence, not type.
+    match std::fs::create_dir_all(&marker) {
+        Ok(()) => {
+            crate::desk_log_info!(
+                "settings",
+                "Created Steam CDP marker directory at {}",
+                marker.display()
+            );
+        }
+        Err(e) => {
+            crate::desk_log_warn!(
+                "settings",
+                "Failed to create Steam CDP marker: {}",
+                e
+            );
+        }
+    }
+}
 
 #[tauri::command]
 pub async fn validate_hubcap_key(api_key: String) -> Result<bool, String> {

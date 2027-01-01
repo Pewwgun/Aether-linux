@@ -276,7 +276,7 @@ fn current_time_filename_str() -> String {
 
 #[cfg(not(target_os = "windows"))]
 fn current_time_filename_str() -> String {
-    "00-00-00".to_string()
+    crate::util::time::local_time_hms_dashed()
 }
 
 /// Appends the current HH-MM-SS time to a log file name, matching the time

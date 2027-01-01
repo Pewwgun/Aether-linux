@@ -388,7 +388,7 @@ fn request_graceful_steam_shutdown(steam_dir: &Path) -> bool {
     let Ok(root) = crate::steam::resolve::resolve_steam_path(&raw) else {
         return false;
     };
-    let steam_exe = root.join("steam.exe");
+    let steam_exe = root.join(crate::steam::resolve::STEAM_EXE_FILE_NAME);
     let mut cmd = std::process::Command::new(&steam_exe);
     cmd.arg("-shutdown").current_dir(&root);
     #[cfg(target_os = "windows")]
@@ -889,7 +889,7 @@ pub fn spawn_steam(steam_dir: &Path) -> Result<PathBuf, String> {
     let raw = steam_dir.to_string_lossy();
     let root =
         crate::steam::resolve::resolve_steam_path(&raw).map_err(|error| error.message(&raw))?;
-    let steam_exe = root.join("steam.exe");
+    let steam_exe = root.join(crate::steam::resolve::STEAM_EXE_FILE_NAME);
     if !steam_exe.is_file() {
         return Err(format!(
             "Steam executable not found at {}",

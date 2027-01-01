@@ -583,7 +583,7 @@ mod tests {
 
     fn fake_steam_root() -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("temp steam dir");
-        fs::write(dir.path().join("steam.exe"), b"fake-steam").expect("steam.exe");
+        fs::write(dir.path().join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"fake-steam").expect("steam.exe");
         dir
     }
 

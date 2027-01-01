@@ -30,7 +30,9 @@ endif()
 
 # Link the static MSVC runtime (/MT) across every DLL and third-party static
 # library so AetherDLL loads on clean Windows installs without VC++ Redist.
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+if(WIN32)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+endif()
 
 # ============================================================================
 # VERSION — SINGLE SOURCE OF TRUTH
@@ -39,53 +41,58 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 # .dll files in the Steam folder: NO sidecar .txt/.json version files involved.
 # Bump this at each release (keep it aligned with the "dll-x.y.z" git tag).
 # ============================================================================
-project(AetherDLL LANGUAGES C CXX RC VERSION 1.1.1)
-
-if(NOT WIN32)
-    message(FATAL_ERROR "AetherDLL targets Windows only.")
+if(WIN32)
+    project(AetherDLL LANGUAGES C CXX RC VERSION 1.1.1)
+else()
+    project(AetherDLL LANGUAGES C CXX VERSION 1.1.1)
 endif()
+
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "AetherDLL is x64-only. Select the x64 architecture/preset.")
 endif()
 
-include(cmake/CheckSources.cmake)
-include(cmake/Quality.cmake)
+if(WIN32)
+    include(cmake/CheckSources.cmake)
+    include(cmake/Quality.cmake)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 # ============================================================================
-# Shared version resource generator
-# Produces a per-target .rc from common/version.rc.in using PROJECT_VERSION above.
+# Shared version resource generator (Windows only — PE version resources)
 # ============================================================================
 set(AETHER_PRODUCT_VERSION "${PROJECT_VERSION}")
-# FILEVERSION needs the 4-part comma form: "x.y.z" -> "x,y,z,0"
-string(REPLACE "." "," AETHER_FILEVERSION_COMMA "${PROJECT_VERSION}.0")
 
-# attach_version_resource(<target> <internal-name> <original-filename> <description>)
-function(attach_version_resource TARGET_NAME INTERNAL_NAME ORIGINAL_FILENAME DESCRIPTION)
-    set(AETHER_RC_INTERNAL_NAME "${INTERNAL_NAME}")
-    set(AETHER_RC_ORIGINAL_FILENAME "${ORIGINAL_FILENAME}")
-    set(AETHER_RC_FILEDESCRIPTION "${DESCRIPTION}")
-    set(_aether_version_rc "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_version.rc")
-    configure_file("${CMAKE_SOURCE_DIR}/common/version.rc.in" "${_aether_version_rc}" @ONLY)
-    target_sources(${TARGET_NAME} PRIVATE "${_aether_version_rc}")
-    message(STATUS "[AetherDLL] ${TARGET_NAME}: version resource ${_aether_version_rc} (version ${AETHER_PRODUCT_VERSION})")
+if(WIN32)
+    # FILEVERSION needs the 4-part comma form: "x.y.z" -> "x,y,z,0"
+    string(REPLACE "." "," AETHER_FILEVERSION_COMMA "${PROJECT_VERSION}.0")
 
-    # Hard gate (same script the CI release job runs): if the linked DLL lacks the
-    # version resource, FAIL THE BUILD here instead of shipping a "mute" binary that
-    # AetherDesk could never version-check. Never silently skip.
-    add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
-        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
-                "${CMAKE_SOURCE_DIR}/../Tools/verify_version.ps1"
-                -TargetFile "$<TARGET_FILE:${TARGET_NAME}>"
-                -ExpectedVersion "${AETHER_PRODUCT_VERSION}"
-        COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
-                "${CMAKE_SOURCE_DIR}/../Tools/verify_static_crt.ps1"
-                -TargetFile "$<TARGET_FILE:${TARGET_NAME}>"
-        VERBATIM)
-endfunction()
+    # attach_version_resource(<target> <internal-name> <original-filename> <description>)
+    function(attach_version_resource TARGET_NAME INTERNAL_NAME ORIGINAL_FILENAME DESCRIPTION)
+        set(AETHER_RC_INTERNAL_NAME "${INTERNAL_NAME}")
+        set(AETHER_RC_ORIGINAL_FILENAME "${ORIGINAL_FILENAME}")
+        set(AETHER_RC_FILEDESCRIPTION "${DESCRIPTION}")
+        set(_aether_version_rc "${CMAKE_CURRENT_BINARY_DIR}/${TARGET_NAME}_version.rc")
+        configure_file("${CMAKE_SOURCE_DIR}/common/version.rc.in" "${_aether_version_rc}" @ONLY)
+        target_sources(${TARGET_NAME} PRIVATE "${_aether_version_rc}")
+        message(STATUS "[AetherDLL] ${TARGET_NAME}: version resource ${_aether_version_rc} (version ${AETHER_PRODUCT_VERSION})")
+
+        # Hard gate (same script the CI release job runs): if the linked DLL lacks the
+        # version resource, FAIL THE BUILD here instead of shipping a "mute" binary that
+        # AetherDesk could never version-check. Never silently skip.
+        add_custom_command(TARGET ${TARGET_NAME} POST_BUILD
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+                    "${CMAKE_SOURCE_DIR}/../Tools/verify_version.ps1"
+                    -TargetFile "$<TARGET_FILE:${TARGET_NAME}>"
+                    -ExpectedVersion "${AETHER_PRODUCT_VERSION}"
+            COMMAND powershell -NoProfile -ExecutionPolicy Bypass -File
+                    "${CMAKE_SOURCE_DIR}/../Tools/verify_static_crt.ps1"
+                    -TargetFile "$<TARGET_FILE:${TARGET_NAME}>"
+            VERBATIM)
+    endfunction()
+endif()
 
 # Default build type
 # Force Release only (no Debug builds allowed)
@@ -139,22 +146,30 @@ FetchContent_Declare(tomlplusplus
     GIT_TAG v3.4.0)
 FetchContent_MakeAvailable(tomlplusplus)
 
-# MinHook
-FetchContent_Declare(minhook
-    GIT_REPOSITORY https://github.com/TsudaKageyu/minhook.git
-    GIT_TAG v1.3.4)
-FetchContent_MakeAvailable(minhook)
+# MinHook (Windows only — Linux uses LD_PRELOAD interposition instead)
+if(WIN32)
+    FetchContent_Declare(minhook
+        GIT_REPOSITORY https://github.com/TsudaKageyu/minhook.git
+        GIT_TAG v1.3.4)
+    FetchContent_MakeAvailable(minhook)
+endif()
 
 # Lua 5.5
 FetchContent_Declare(lua
-    URL https://www.lua.org/ftp/lua-5.5.0.tar.gz)
+    GIT_REPOSITORY https://github.com/lua/lua.git
+    GIT_TAG v5.5.0)
 FetchContent_MakeAvailable(lua)
-file(GLOB LUA_SOURCES "${lua_SOURCE_DIR}/src/*.c")
-list(REMOVE_ITEM LUA_SOURCES
-    "${lua_SOURCE_DIR}/src/lua.c"
-    "${lua_SOURCE_DIR}/src/luac.c")
+# The GitHub mirror (lua/lua) puts sources at root; the tarball puts them in src/.
+if(EXISTS "${lua_SOURCE_DIR}/src/lapi.c")
+    set(_lua_src "${lua_SOURCE_DIR}/src")
+else()
+    set(_lua_src "${lua_SOURCE_DIR}")
+endif()
+file(GLOB LUA_SOURCES "${_lua_src}/*.c")
+list(FILTER LUA_SOURCES EXCLUDE REGEX "(lua|luac)\\.c$")
 add_library(lua_static STATIC ${LUA_SOURCES})
-target_include_directories(lua_static PUBLIC "${lua_SOURCE_DIR}/src")
+set_target_properties(lua_static PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(lua_static PUBLIC "${_lua_src}")
 
 # ----------------------------------------------------------------------------
 # PROTO CODEGEN STRATEGY
@@ -265,7 +280,9 @@ add_library(aether_proto STATIC "${AC_PROTO_DIR}/steam_messages.pb.cc")
 add_dependencies(aether_proto generate_protos)
 target_include_directories(aether_proto PUBLIC "${AC_PROTO_DIR}")
 target_link_libraries(aether_proto PUBLIC ${AC_PROTOBUF_LITE_TARGET})
-target_compile_definitions(aether_proto PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
+if(WIN32)
+    target_compile_definitions(aether_proto PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
+endif()
 set_target_properties(aether_proto PROPERTIES FOLDER "ThirdParty" SKIP_LINTING ON)
 if(MSVC)
     target_compile_options(aether_proto PRIVATE /w /WX-)
@@ -274,16 +291,19 @@ else()
 endif()
 
 # ============================================================================
-# Subprojects
+# Subprojects — platform-conditional
 # ============================================================================
 
-add_subdirectory(AetherCore)
-add_subdirectory(AetherPayload)
-add_subdirectory(AetherXInput)
+if(WIN32)
+    add_subdirectory(AetherCore)
+    add_subdirectory(AetherPayload)
+    add_subdirectory(AetherXInput)
 
-# Install only built targets, never arbitrary or stale DLLs in the output tree.
-install(TARGETS AetherCore AetherPayload AetherXInput
-    RUNTIME DESTINATION bin COMPONENT Runtime)
+    install(TARGETS AetherCore AetherPayload AetherXInput
+        RUNTIME DESTINATION bin COMPONENT Runtime)
+elseif(UNIX)
+    add_subdirectory(AetherPreload)
+endif()
 
 # ============================================================================
 # Unit tests as part of the normal build
@@ -294,8 +314,9 @@ install(TARGETS AetherCore AetherPayload AetherXInput
 # target is in ALL, so a red test fails the build exactly like a compile error.
 #   -DAETHER_BUILD_TESTS=OFF   to skip them (e.g. pure packaging builds)
 # ============================================================================
+# Tests are Windows-only (they test AetherCore DLL internals).
 option(AETHER_BUILD_TESTS "Build and run the AetherDLL unit tests as part of ALL" ON)
-if(AETHER_BUILD_TESTS)
+if(AETHER_BUILD_TESTS AND WIN32)
     enable_testing()
     add_subdirectory(tests)
     add_custom_target(aether_run_tests ALL

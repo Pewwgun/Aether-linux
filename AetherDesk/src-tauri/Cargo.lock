@@ -28,6 +28,7 @@ dependencies = [
  "dirs",
  "filetime",
  "image",
+ "libc",
  "notify",
  "once_cell",
  "rand",

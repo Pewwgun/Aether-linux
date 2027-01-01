@@ -77,7 +77,7 @@ fn format_timestamp_ms() -> String {
 
 #[cfg(not(target_os = "windows"))]
 fn format_timestamp_ms() -> String {
-    "1970-01-01 00:00:00.000".to_string()
+    crate::util::time::local_datetime_ms()
 }
 
 /// Helper that formats an AppID with its game name in parentheses:
