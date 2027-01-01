@@ -158,7 +158,7 @@ fn an_install_without_a_policy_rewrite_archives_no_variant() {
 /// production read applies.
 fn steam_root_with_installed_lua(app_id: u32, lua: &str) -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().expect("tempdir");
-    std::fs::write(dir.path().join("steam.exe"), b"").expect("steam.exe");
+    std::fs::write(dir.path().join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"").expect("steam.exe");
     let stplug = dir.path().join("config").join("stplug-in");
     std::fs::create_dir_all(&stplug).expect("stplug-in dir");
     std::fs::write(stplug.join(format!("{app_id}.lua")), lua).expect("write lua");

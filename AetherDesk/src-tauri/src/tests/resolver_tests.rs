@@ -30,7 +30,7 @@ fn temp_steam_dir(tag: &str) -> std::path::PathBuf {
     ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("depotcache")).expect("temp depotcache");
-    std::fs::write(dir.join("steam.exe"), b"fake-steam").expect("temp steam.exe");
+    std::fs::write(dir.join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"fake-steam").expect("temp steam.exe");
     dir
 }
 
@@ -129,8 +129,8 @@ fn restore_and_verify_reject_invalid_steam_root_without_steam_exe() {
     )
     .expect_err("restore_local_blocking must reject a Steam root without steam.exe");
     assert!(
-        err.to_lowercase().contains("steam.exe"),
-        "expected steam.exe validation error, got: {err}"
+        err.to_lowercase().contains(&crate::steam::resolve::STEAM_EXE_FILE_NAME.to_lowercase()),
+        "expected steam exe validation error, got: {err}"
     );
     assert!(
         !dir.join("depotcache").exists(),

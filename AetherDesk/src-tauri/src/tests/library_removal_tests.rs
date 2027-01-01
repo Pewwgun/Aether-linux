@@ -16,7 +16,7 @@ fn steam_root() -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("temp steam root");
     fs::create_dir_all(dir.path().join("config").join("stplug-in")).expect("stplug-in");
     fs::create_dir_all(dir.path().join("steamapps").join("common")).expect("steamapps/common");
-    fs::write(dir.path().join("steam.exe"), b"").expect("steam.exe");
+    fs::write(dir.path().join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"").expect("steam.exe");
     dir
 }
 

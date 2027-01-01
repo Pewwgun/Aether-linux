@@ -196,7 +196,7 @@ mod tests {
     /// must contain one.
     fn steam_dir() -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("temp dir");
-        fs::write(dir.path().join("steam.exe"), b"").expect("fake steam.exe");
+        fs::write(dir.path().join(crate::steam::resolve::STEAM_EXE_FILE_NAME), b"").expect("fake steam.exe");
         dir
     }
 
@@ -283,7 +283,7 @@ mod tests {
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .collect();
         names.sort();
-        assert_eq!(names, vec!["steam.cfg", "steam.exe"]);
+        assert_eq!(names, vec!["steam.cfg", crate::steam::resolve::STEAM_EXE_FILE_NAME]);
     }
 
     #[test]
@@ -304,6 +304,6 @@ mod tests {
 
         let error = guard(&dir).unblock_updates().expect_err("must refuse");
 
-        assert!(error.contains("steam.exe"), "unexpected error: {error}");
+        assert!(error.contains(crate::steam::resolve::STEAM_EXE_FILE_NAME), "unexpected error: {error}");
     }
 }

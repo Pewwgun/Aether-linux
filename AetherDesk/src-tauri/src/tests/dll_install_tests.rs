@@ -1,3 +1,4 @@
+use crate::steam::resolve::STEAM_EXE_FILE_NAME;
 use crate::updater::dll::{DllInstaller, AETHER_DLL_FILES};
 use std::fs;
 use std::io::Write;
@@ -14,7 +15,7 @@ impl SteamFixture {
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
         fs::create_dir_all(&root).unwrap();
-        fs::write(root.join("steam.exe"), b"test Steam root").unwrap();
+        fs::write(root.join(STEAM_EXE_FILE_NAME), b"test Steam root").unwrap();
         Self(root)
     }
     fn installer(&self) -> DllInstaller {
