@@ -68,47 +68,15 @@ if [ "$SKIP_AUDIT" = "0" ]; then
     fi
 fi
 
-# ── 4. Tauri build ─────────────────────────────────────────
-step "Tauri build"
+# ── 4. Tauri build (AppImage) ──────────────────────────────
+step "Tauri build (AppImage)"
 cd "$DESK_DIR"
-npm run tauri build
+npx tauri build --bundles appimage
 
-# ── 5. Package ─────────────────────────────────────────────
-step "Package"
-
-RELEASE_BIN="$TAURI_DIR/target/release/AetherDesk"
-BUILD_OUT="$DESK_DIR/build/linux"
-mkdir -p "$BUILD_OUT"
-
-# Create a portable tarball with the binary and default configs.
-PORTABLE="$BUILD_OUT/AetherDesk-${VERSION}-linux-x86_64"
-rm -rf "$PORTABLE"
-mkdir -p "$PORTABLE/AetherData/config"
-
-cp "$RELEASE_BIN" "$PORTABLE/"
-chmod +x "$PORTABLE/AetherDesk"
-
-# Copy default config assets if they exist.
-DEFAULTS_DIR="$TAURI_DIR/assets/defaults"
-if [ -d "$DEFAULTS_DIR" ]; then
-    cp -r "$DEFAULTS_DIR"/* "$PORTABLE/AetherData/config/" 2>/dev/null || true
+APPIMAGE="$TAURI_DIR/target/release/bundle/appimage/AetherDesk_${VERSION}_amd64.AppImage"
+if [ ! -f "$APPIMAGE" ]; then
+    printf '\033[1;31mAppImage not found at %s\033[0m\n' "$APPIMAGE"
+    exit 1
 fi
 
-# Create launcher script for Steam Deck (Non-Steam Game entry).
-cat > "$PORTABLE/launch.sh" << 'LAUNCHER'
-#!/usr/bin/env bash
-# Steam Deck Gaming Mode launcher for AetherDesk.
-# Add this script as a Non-Steam Game in Steam.
-DIR="$(cd "$(dirname "$0")" && pwd)"
-export GDK_BACKEND=x11
-export WEBKIT_DISABLE_COMPOSITING_MODE=1
-exec "$DIR/AetherDesk" "$@"
-LAUNCHER
-chmod +x "$PORTABLE/launch.sh"
-
-# Create tarball.
-cd "$BUILD_OUT"
-tar czf "AetherDesk-${VERSION}-linux-x86_64.tar.gz" "$(basename "$PORTABLE")"
-
-printf '\n\033[1;32m✓ Build complete: %s\033[0m\n' \
-    "$BUILD_OUT/AetherDesk-${VERSION}-linux-x86_64.tar.gz"
+printf '\n\033[1;32m✓ Build complete: %s\033[0m\n' "$APPIMAGE"

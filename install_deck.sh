@@ -125,18 +125,31 @@ if [ "${1:-}" = "--uninstall" ]; then
 fi
 
 # ── Locate build outputs ──────────────────────────────────
-# Try portable tarball layout first, then raw build output.
+# Prefer AppImage (bundles WebKitGTK), fall back to raw binary.
 DESK_BIN=""
+DESK_IS_APPIMAGE=0
 for candidate in \
-    "$SCRIPT_DIR/AetherDesk" \
-    "$SCRIPT_DIR/AetherDesk/build/linux/AetherDesk-"*"/AetherDesk" \
-    "$SCRIPT_DIR/AetherDesk/src-tauri/target/release/AetherDesk" \
+    "$SCRIPT_DIR/AetherDesk"*.AppImage \
+    "$SCRIPT_DIR/AetherDesk/src-tauri/target/release/bundle/appimage/AetherDesk"*.AppImage \
 ; do
     if [ -f "$candidate" ] && [ -x "$candidate" ]; then
         DESK_BIN="$candidate"
+        DESK_IS_APPIMAGE=1
         break
     fi
 done
+if [ -z "$DESK_BIN" ]; then
+    for candidate in \
+        "$SCRIPT_DIR/AetherDesk" \
+        "$SCRIPT_DIR/AetherDesk/build/linux/AetherDesk-"*"/AetherDesk" \
+        "$SCRIPT_DIR/AetherDesk/src-tauri/target/release/AetherDesk" \
+    ; do
+        if [ -f "$candidate" ] && [ -x "$candidate" ]; then
+            DESK_BIN="$candidate"
+            break
+        fi
+    done
+fi
 
 if [ -z "$DESK_BIN" ]; then
     error "AetherDesk binary not found. Build first with ./build_desk.sh"
@@ -159,9 +172,15 @@ info "Installing Aether to ${AETHER_DIR}..."
 mkdir -p "$AETHER_BIN_DIR" "$AETHER_LIB_DIR" "$AETHER_CONFIG_DIR" "$AETHER_DATA_DIR" "$DESKTOP_DIR"
 
 # ── Copy AetherDesk binary ────────────────────────────────
-info "Installing AetherDesk binary..."
-cp "$DESK_BIN" "$AETHER_BIN_DIR/AetherDesk"
-chmod +x "$AETHER_BIN_DIR/AetherDesk"
+if [ "$DESK_IS_APPIMAGE" = "1" ]; then
+    info "Installing AetherDesk AppImage (bundles all dependencies)..."
+    cp "$DESK_BIN" "$AETHER_BIN_DIR/AetherDesk.AppImage"
+    chmod +x "$AETHER_BIN_DIR/AetherDesk.AppImage"
+else
+    info "Installing AetherDesk binary..."
+    cp "$DESK_BIN" "$AETHER_BIN_DIR/AetherDesk"
+    chmod +x "$AETHER_BIN_DIR/AetherDesk"
+fi
 
 # Copy default config assets if available.
 DEFAULTS_DIR="$SCRIPT_DIR/AetherDesk/src-tauri/assets/defaults"
@@ -207,7 +226,12 @@ export WEBKIT_DISABLE_COMPOSITING_MODE=1
 # Scale for Steam Deck 1280x800 display.
 export GDK_SCALE=1
 
-exec "$DIR/AetherDesk" "$@"
+# AppImage needs FUSE or --appimage-extract-and-run on SteamOS.
+if [ -f "$DIR/AetherDesk.AppImage" ]; then
+    exec "$DIR/AetherDesk.AppImage" --appimage-extract-and-run "$@"
+else
+    exec "$DIR/AetherDesk" "$@"
+fi
 LAUNCHER
 chmod +x "$AETHER_BIN_DIR/launch-aetherdesk.sh"
 
