@@ -1,0 +1,9 @@
+desktop/node_modules/
+desktop/dist/
+desktop/game/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.apk

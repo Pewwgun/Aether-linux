@@ -1,0 +1,11 @@
+{
+  "name": "holocene",
+  "productName": "Holocene",
+  "version": "1.0.0",
+  "description": "A world that writes its own history",
+  "author": "Holocene",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron .", "win": "node build.mjs win", "linux": "node build.mjs linux" },
+  "devDependencies": { "electron": "45.8.3", "electron-builder": "26.18.0" }
+}

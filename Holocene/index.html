@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Holocene</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a2131">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="World map"></canvas>
+<header id="top">
+  <button id="clock" data-act="screen:world" aria-label="World statistics"><span id="date"></span><span id="when"></span></button>
+  <div id="time" role="group" aria-label="Time">
+    <button data-act="slower" aria-label="Slower" data-ic="slow"></button>
+    <button data-act="pause" id="pause" aria-label="Pause"></button>
+    <button data-act="faster" aria-label="Faster" data-ic="fast"></button>
+    <button data-act="speeds" id="speed"></button>
+  </div>
+  <button id="pop" data-act="screen:world" aria-label="Population"></button>
+  <nav id="nav" aria-label="Screens"></nav>
+</header>
+<div id="speedlist" hidden></div>
+<div id="news" aria-live="polite"></div>
+<aside id="panel" hidden><div id="pbody"></div></aside>
+<section id="tray" hidden></section>
+<nav id="dock" aria-label="Tools"></nav>
+<div id="mini"><canvas id="minimap" aria-label="Overview map"></canvas></div>
+<div id="layers" hidden></div>
+<section id="screen" hidden><header><h2 id="stitle"></h2><button data-act="close" aria-label="Close" data-ic="close"></button></header><div id="sbody"></div></section>
+<div id="tip" hidden></div>
+<div id="busy" hidden><p id="busytext"></p></div>
+<script src="src/core.js"></script>
+<script src="src/world.js"></script>
+<script src="src/tech.js"></script>
+<script src="src/people.js"></script>
+<script src="src/settle.js"></script>
+<script src="src/ecology.js"></script>
+<script src="src/nation.js"></script>
+<script src="src/war.js"></script>
+<script src="src/events.js"></script>
+<script src="src/sim.js"></script>
+<script src="src/powers.js"></script>
+<script src="src/sprites.js"></script>
+<script>var Speed = { i: 4, days: 1 / 24, paused: false, eff: 0 };</script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

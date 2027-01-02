@@ -18,6 +18,7 @@ and check it. Cross-cutting rules live in `docs/` (see `docs/INDEX.md`).
 |---|---|
 | `AetherDesk/` | Tauri desktop app: `src/` (React/TS), `src-tauri/src/` (Rust backend) |
 | `AetherDLL/` | C++ components: `AetherCore/` (main DLL), `AetherPayload/`, `AetherXInput/`, `tests/`, `proto/`, `cmake/` |
+| `Holocene/` | Standalone world simulation game with Android and desktop shells; shares no code with the two halves. See [its README](Holocene/README.md) |
 | `Tools/` | Dev scripts: proto regen, DLL sync, version check, achievement decoder, docs check, test fixtures |
 | `docs/` | Cross-cutting documentation — start at `docs/INDEX.md` |
 | `Licenses/` | Third-party licenses and `CREDITS.md` |

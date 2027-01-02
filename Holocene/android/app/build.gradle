@@ -1,0 +1,23 @@
+plugins { id 'com.android.application' }
+
+// The game itself lives one level up and is copied in as assets, so there is a single source.
+def web = layout.buildDirectory.dir('web')
+tasks.register('copyGame', Sync) {
+    from('../..') { include 'index.html', 'style.css', 'icon.png', 'src/**', 'fonts/**' }
+    into web.map { it.dir('game') }
+}
+preBuild.dependsOn 'copyGame'
+
+android {
+    namespace 'app.holocene'
+    compileSdk 35
+    defaultConfig { applicationId 'app.holocene'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0.0' }
+    sourceSets.main.assets.srcDirs = [web]
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // A build signed with another key cannot update an installed copy, so releases reuse one keystore
+    // that is kept outside the repository.
+    signingConfigs {
+        if (System.getenv('HOLOCENE_KEYSTORE')) release { storeFile file(System.getenv('HOLOCENE_KEYSTORE')); storePassword System.getenv('HOLOCENE_KEYSTORE_PASSWORD'); keyAlias 'holocene'; keyPassword System.getenv('HOLOCENE_KEYSTORE_PASSWORD') }
+    }
+    buildTypes { release { minifyEnabled false; signingConfig signingConfigs.findByName('release') ?: signingConfigs.debug } }
+}

@@ -25,6 +25,7 @@ governs the change you are about to make.
 | [`AetherDLL/docs/ARCHITECTURE.md`](../AetherDLL/docs/ARCHITECTURE.md) | AetherCore invariants: shared state, hook lifecycle, workers, persistence, presence. | You add state, a hook, a worker or a subsystem to the DLL. |
 | [`AetherDLL/docs/quick-build.md`](../AetherDLL/docs/quick-build.md) | The fast AetherDLL loop (sync + Build All, pre-generated protobuf, ccache) and Desk build tips. | Builds feel slow or you touched `proto/`. |
 | [`Tools/contract_fixtures/manifest/TABLE.md`](../Tools/contract_fixtures/manifest/TABLE.md) | The synthetic manifest-identity fixtures shared by the C++ and Rust tests. | You touch manifest identity parsing or its tests. |
+| [`Holocene/README.md`](../Holocene/README.md) | The world simulation game: layout, rules its code relies on, building the Android and desktop apps. | You work on anything under `Holocene/`. |
 | [`Licenses/CREDITS.md`](../Licenses/CREDITS.md) | Third-party projects Aether builds on and their licenses. | You add, remove or redistribute a bundled dependency. |
 
 ## Conventions
