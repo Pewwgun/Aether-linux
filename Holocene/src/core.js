@@ -155,7 +155,7 @@ const SCHEMA = [
     R('maxTowns', 'Settlement limit', 220, 20, 500, 10), R('maxNations', 'Nation limit', 48, 2, 90, 1), R('maxHerds', 'Herd limit', 260, 20, 700, 10),
   ]},
   { id: 'view', name: 'Display', items: [
-    B('borders', 'Borders', true), B('labels', 'Place names', true), B('wxFx', 'Weather effects', true), B('lights', 'City lights', true),
+    B('borders', 'Borders', true), B('cityMarks', 'City markers', true, 'Squares on distant cities and the outline around a selected one.'), B('labels', 'Place names', true), B('wxFx', 'Weather effects', true), B('lights', 'City lights', true),
     R('objSize', 'Size of people and buildings', 1, .6, 4, .1, 'At 1 they are small against the land. Higher values are easier to see from afar.', '×'),
     R('crowd', 'People and vehicles shown', 1, 0, 2, .1, '', '×'), B('shake', 'Screen shake', true), B('toasts', 'News pop-ups', true), B('autosave', 'Save automatically', true),
   ]},
