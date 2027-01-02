@@ -130,7 +130,7 @@ function townYear(s) {
 const ten = (s, k) => { let v = 0; for (const f in s.rel) { const F = W.faiths[f]; if (F && s.rel[f] > .1) for (const t of F.ten) v += (TENETS[t][1][k] || 0) * s.rel[f]; } return v; };
 
 function landUse(s, n, need, farm, farms, yld) {
-  if (n.era < 1) return; const e = n.era, maxU = Math.min(s.tiles.length * .35, e < 2 ? 0 : Math.sqrt(s.b.length) * (e > 5 ? 1.5 : 1));
+  if (n.era < 1) return; const e = n.era, maxU = Math.min(s.tiles.length * .35, e < 2 ? 0 : Math.sqrt(s.b.length) * (e > 5 ? .95 : .65));
   // Farmland follows demand; the land nearest the town is broken first.
   const want = need * 1.15 / (2.2 * C.capacity * .42), have = farm * yld; let add = have < want ? 3 : 0, drop = have > want * 1.5 && farms > 3 ? 2 : 0, pastW = Math.ceil(Object.values(s.live).reduce((a, b) => a + b, 0) / 60), pastN = 0, mines = 0;
   for (const i of s.tiles) if (W.use[i] === USE.PASTURE) pastN++;
@@ -161,9 +161,11 @@ function growTerritory(s, n) {
 // ---------- buildings ----------
 // Each building is [dx, dy, type, era, variant, condition], offset in pixels from the centre.
 // Types: 0 dwelling, 1 larger building, 2 landmark, 3 works.
+// Building positions are in building pixels; the map shows them at this fraction of a land pixel.
+const BS = .26;
 function updateBuildings(s, n) {
-  const e = n.era, want = clamp(Math.round(1.9 * Math.pow(Math.max(s.pop, 1), .29)), 1, 120); let ch = false, k = 0;
-  let add = Math.min(want - s.b.length, s.b.length < 5 ? 5 : 4);
+  const e = n.era, want = clamp(Math.round(1.9 * Math.pow(Math.max(s.pop, 1), .34)), 1, 260); let ch = false, k = 0;
+  let add = Math.min(want - s.b.length, s.b.length < 5 ? 5 : 8);
   while (add-- > 0) { const p = plot(s, s.b.length); if (!p) break; const i = s.b.length, t = i === 0 && e > 0 ? 2 : i % 11 === 7 && e > 1 ? 2 : i % 7 === 3 && e > 4 ? 3 : i % 3 === 1 && e > 1 ? 1 : 0; s.b.push([p[0], p[1], t, e, ri(0, 3), 1]); ch = true; }
   while (s.b.length > want + 3 && s.b.length > 1) { s.b.pop(); ch = true; if (++k > 3) break; }
   for (let a = Math.ceil(s.b.length * .08); a > 0 && s.b.length; a--) { const i = ri(0, s.b.length - 1), b = s.b[i]; if (b[5] < 1) { b[5] = Math.min(1, b[5] + .5 + s.fr * .2); ch = true; } else if (b[3] < e && !(b[2] === 2 && b[3] >= 2 && hash(s.id, i) < .6)) { b[3] = e; b[4] = ri(0, 3); if (i === 0) b[2] = 2; else if (e > 1 && b[2] === 0 && hash(i, s.id) < .3) b[2] = 1; ch = true; } }
@@ -172,7 +174,7 @@ function updateBuildings(s, n) {
 function plot(s, i) {
   for (let k = 0; k < 24; k++) {
     const q = i + k * 1.7, r = q === 0 ? 0 : 7 + 6.2 * Math.sqrt(q), a = q * 2.39996 + s.id, x = Math.round(Math.cos(a) * r), y = Math.round(Math.sin(a) * r * .8);
-    const tx = s.x + Math.floor((x + 4) / 8), ty = s.y + Math.floor((y + 4) / 8); if (!inMap(tx, ty) || isWater(ty * W.w + tx) || W.biome[ty * W.w + tx] >= BIO.MOUNTAIN) continue;
+    const tx = s.x + Math.floor((x * BS + 4) / 8), ty = s.y + Math.floor((y * BS + 4) / 8); if (!inMap(tx, ty) || isWater(ty * W.w + tx) || W.biome[ty * W.w + tx] >= BIO.MOUNTAIN) continue;
     if (s.b.some(b => Math.abs(b[0] - x) < 8 && Math.abs(b[1] - y) < 7)) continue; return [x, y];
   }
   return null;

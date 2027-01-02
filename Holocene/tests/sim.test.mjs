@@ -38,3 +38,10 @@ test('a saved world continues', () => {
 test('switched-off systems stay off', () => {
   const r = world({ war: false, disasters: false, disease: false, era0: '4' }, 60); assert.equal(r('W.wars.length'), 0); assert.equal(r('W.epi.length'), 0); assert.ok(!r('W.log.some(e=>e.k==="dis")'));
 });
+test('countries hold connected land beyond the fields they work', () => {
+  const r = world({ era0: '6', size: 'small' }, 30); r('claimLand()'); const held = r('CLAIM.reduce((a,v)=>a+(v>=0),0)'), worked = r('W.owner.reduce((a,v,i)=>a+(v>=0&&!isWater(i)),0)'); assert.ok(held > worked, `${held} vs ${worked}`);
+  assert.equal(r('CLAIM.reduce((a,v,i)=>a+(v>=0&&(isWater(i)||!!W.S[v].dead)?1:0),0)'), 0); assert.equal(r('W.owner.reduce((a,v,i)=>a+(v>=0&&!isWater(i)&&CLAIM[i]!==v),0)'), 0);
+});
+test('meteors are rare on every map size', () => {
+  for (const size of ['small', 'giant']) { const r = world({ size, tribes: 0, wild0: 0 }); r('globalThis.hits=0;{const d=disaster;disaster=(k,...a)=>{if(k==="meteor")hits++;}};for(let i=0;i<20000*12;i++){W.t+=30.4;disastersMonth()}'); const h = r('hits'); assert.ok(h >= 2 && h <= 25, `${size}: ${h} in 20,000 years`); }
+});

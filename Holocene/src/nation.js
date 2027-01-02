@@ -10,6 +10,12 @@ const STYLES = {
 const fullNation = n => { const a = STYLES[n.gov]; return a[n.sty % a.length].replace('{n}', n.n); };
 
 // ---------- names and flags ----------
+// Map colours: the candidate least like any living country's, measured with the eye's weight on green.
+function countryColor() {
+  const live = W.N.filter(x => !x.dead).map(x => hexRgb(x.col)), seen = new Set(W.N.filter(x => !x.dead).map(x => x.col)); let best, bd = -1;
+  for (let k = 0; k < 24; k++) { const c = freshColor(seen), q = hexRgb(c); let d = 1e9; for (const o of live) d = Math.min(d, 2 * (q[0] - o[0]) ** 2 + 4 * (q[1] - o[1]) ** 2 + 3 * (q[2] - o[2]) ** 2); if (d > bd) { bd = d; best = c; } seen.add(c); }
+  return best;
+}
 const LAND_END = ['ia', 'land', 'mark', 'stan', 'ora', 'esh', 'and', 'ria', 'heim', 'ova', 'en', 'al'];
 function countryName(c, par, at) {
   const L = c.lang, used = new Set(W.N.filter(x => !x.dead).map(x => x.n)), stem = c.n.replace(/(ari|ite|ese|an|ir|ish|oi)$/, ''), h = par && person(par.ld);
@@ -41,7 +47,7 @@ const liveNations = () => W.N.filter(n => !n.dead);
 
 function newNation(cultId, par) {
   const c = cult(cultId), n = {
-    id: W.N.length, n: '', sty: ri(0, 11), col: freshColor(new Set(W.N.filter(x => !x.dead).map(x => x.col))), cult: cultId, faith: par ? par.faith : 0, gov: par ? par.gov : 'band', ld: 0, rulers: [], cap: -1, t0: W.t, pa: par ? par.id : -1,
+    id: W.N.length, n: '', sty: ri(0, 11), col: countryColor(), cult: cultId, faith: par ? par.faith : 0, gov: par ? par.gov : 'band', ld: 0, rulers: [], cap: -1, t0: W.t, pa: par ? par.id : -1,
     tech: par ? { ...par.tech } : {}, res: null, prog: 0, lit: par ? par.lit : .02, stab: 60, legit: .7, exh: 0, ineq: par ? par.ineq : .15, gdp: 0, gold: 10, cyc: 1, pool: 0, nuk: 0, fear: 0,
     pol: par ? { ...par.pol } : { tax: .05, wel: .1, edu: .05, mil: .25, tol: .5, rep: .2, open: .5, green: .1 }, lock: {}, fac: [], resUse: {}, st: { b: 0, d: 0, by: 0, dy: 0, cause: {}, war: 0, wars: 0, ly: [0, 0], series: [], every: 1 }, nbr: [], pop: 0, atWar: false, bn: ri(0, 5), ev: [],
   };
@@ -218,3 +224,18 @@ function election(n) {
   else if (!L || chance(.45)) succession(n, null, 'election');
 }
 function pushSeries(st, row) { if (((st.k = (st.k || 0) + 1) % st.every)) return; st.series.push([yearOf(W.t), ...row]); if (st.series.length > 300) { st.series = st.series.filter((_, i) => i % 2 === 0); st.every *= 2; } }
+
+// ---------- territory ----------
+// Towns only list the tiles they work. A country also holds the land around and between them: each claim
+// spreads from worked land, and mountains, rivers and deserts slow it, so borders settle along them.
+// Derived from the map, never saved. CLAIM[tile] is the id of the holding town, or -1.
+let CLAIM = new Int32Array(0); const REACH = [4, 6, 9, 14, 18, 26, 44, 70, 90, 110];
+function claimLand() {
+  const n = W.w * W.h, w = W.w, c = CLAIM.length === n ? CLAIM : (CLAIM = new Int32Array(n)), Q = Array.from({ length: 118 }, () => []), cost = new Uint8Array(n).fill(255);
+  for (let i = 0; i < n; i++) { const o = W.owner[i]; if (o >= 0 && !isWater(i) && W.S[o] && !W.S[o].dead) { c[i] = o; cost[i] = 0; } else c[i] = -1; }
+  const step = (i, j, d) => { if (cost[j] <= d || isWater(j)) return; const b = W.biome[j], k = d + 2 + (b >= BIO.MOUNTAIN ? 5 : b === BIO.ICE ? 4 : b === BIO.DESERT ? 1 : 0) + (W.river[j] ? 2 : 0) + (hash(j, 77) < .4 ? 1 : 0); if (k < cost[j] && k <= REACH[nation(W.S[c[i]].n).era]) { cost[j] = k; c[j] = c[i]; Q[k].push(j); } };
+  const out = (i, d) => { const x = i % w; if (x) step(i, i - 1, d); if (x < w - 1) step(i, i + 1, d); if (i >= w) step(i, i - w, d); if (i < n - w) step(i, i + w, d); };
+  for (let i = 0; i < n; i++) if (cost[i] === 0) out(i, 0); for (let d = 1; d < Q.length; d++) for (const i of Q[d]) if (cost[i] === d) out(i, d);
+  return c;
+}
+const holderOf = i => CLAIM.length === W.biome.length && CLAIM[i] >= 0 && W.S[CLAIM[i]] && !W.S[CLAIM[i]].dead ? W.S[CLAIM[i]] : W.owner[i] >= 0 ? W.S[W.owner[i]] : null;

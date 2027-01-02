@@ -15,8 +15,8 @@ function news(e) { if (!C.toasts || e.i < (Speed.days > 1000 ? 4 : Speed.days > 
 onLog = news;
 
 // ---------- selecting and going places ----------
-function select(k, id, go) { View.sel = { k, id }; UI.gov = null; if (go) { const q = k === 'n' ? { k: 's', id: nation(id).cap } : { k, id }, f = locate(q); if (f) { View.x = f[0]; View.y = f[1]; if (View.s / View.dpr < 20 && k !== 'n') View.s = 26 * View.dpr; } } if (isPhone()) { UI.cat = null; UI.tool = null; renderDock(); renderTray(); } renderPanel(); }
-function goEvent(id) { const e = W.log.find(q => q.id === id); if (!e) return; closeScreen(); const x = e.px, y = e.py; if (x !== undefined) { View.x = x + .5; View.y = y + .5; View.s = Math.max(View.s, 20 * View.dpr); } if (e.w && warById(e.w)) select('w', e.w); else if (e.p && person(e.p)) select('p', e.p); else if (e.s !== undefined && town(e.s)) select('s', e.s); else if (e.n !== undefined) select('n', e.n, x === undefined); }
+function select(k, id, go) { View.sel = { k, id }; UI.gov = null; if (go) { const q = k === 'n' ? { k: 's', id: nation(id).cap } : { k, id }, f = locate(q); if (f) { View.x = f[0]; View.y = f[1]; const want = { p: 130, h: 60, m: 40, s: 48 }[k]; if (want && View.s / View.dpr < want * .8) View.s = want * View.dpr; } } if (isPhone()) { UI.cat = null; UI.tool = null; renderDock(); renderTray(); } renderPanel(); }
+function goEvent(id) { const e = W.log.find(q => q.id === id); if (!e) return; closeScreen(); const x = e.px, y = e.py; if (x !== undefined) { View.x = x + .5; View.y = y + .5; View.s = Math.max(View.s, 32 * View.dpr); } if (e.w && warById(e.w)) select('w', e.w); else if (e.p && person(e.p)) select('p', e.p); else if (e.s !== undefined && town(e.s)) select('s', e.s); else if (e.n !== undefined) select('n', e.n, x === undefined); }
 function closeScreen() { UI.screen = null; UI.cfg = null; $('screen').hidden = true; $('sbody').innerHTML = ''; $('tip').hidden = true; }
 
 // ---------- actions ----------
@@ -27,7 +27,7 @@ const ACT = {
   tool(i) { const t = CATS.find(c => c.k === UI.cat).tools[+i]; UI.tool = UI.tool === t ? null : t; UI.a = null; if (UI.tool && t.cnt) UI.count = t.cnt[2]; if (!UI.tool) View.cursor = null; renderTray(); },
   undo() { if (undoEdit()) say('Undone'); else say('Nothing to undo'); }, unsel() { View.sel = null; View.follow = null; renderPanel(); }, close: closeScreen,
   screen(k) { UI.q = ''; if (k === 'file') listSaves().then(() => openScreen('file')); else openScreen(k); }, layers() { $('layers').hidden = !$('layers').hidden; renderLayers(); }, mode(m) { setMode(m); renderLayers(); if (isPhone()) $('layers').hidden = true; },
-  go(k, id) { closeScreen(); select(k, +id, true); }, ev(id) { goEvent(+id); }, follow(k, id) { id = +id; View.follow = View.follow && View.follow.k === k && View.follow.id === id ? null : { k, id }; if (View.follow && View.s / View.dpr < 20) View.s = 30 * View.dpr; renderPanel(); }, tree(id) { UI.tree = +id; openScreen('tree'); },
+  go(k, id) { closeScreen(); select(k, +id, true); }, ev(id) { goEvent(+id); }, follow(k, id) { id = +id; View.follow = View.follow && View.follow.k === k && View.follow.id === id ? null : { k, id }; if (View.follow && View.s / View.dpr < (k === 'p' ? 100 : 40)) View.s = (k === 'p' ? 130 : 56) * View.dpr; renderPanel(); }, tree(id) { UI.tree = +id; openScreen('tree'); }, tzoom(f) { UI.tz = clamp((UI.tz || 1) * +f, .4, 2); openScreen('tree', 1); },
   act(k, id, i) { const o = k === 'p' ? person(+id) : k === 's' ? town(+id) : nation(+id), A = (k === 'p' ? PERSON_ACTS : k === 's' ? TOWN_ACTS : NATION_ACTS)[+i]; if (!o || o.dead || o.dd !== undefined) return; A[1](o); recount(); say(A[0]); renderPanel(); },
   flag(id) { newFlag(nation(+id)); renderPanel(); }, gov(id) { UI.gov = UI.gov === +id ? null : +id; renderPanel(); }, setgov(id, g) { const n = nation(+id); changeGov(n, g, 'is turned by your will'); UI.gov = null; renderPanel(); },
   rename(k, id) { const o = k === 's' ? town(+id) : nation(+id); ask(`A new name for ${k === 's' ? o.name : o.n}`, k === 's' ? o.name : o.n, v => { if (k === 's') o.name = v; else o.n = v; renderPanel(); }); },
@@ -43,7 +43,7 @@ const canExport = () => true;
 function ask(t, v, f) { UI.askf = f; UI.screen = 'ask'; $('screen').hidden = false; $('stitle').textContent = t; $('sbody').innerHTML = `<input type="text" id="askv" maxlength="24" value="${esc(v)}"><div class="btns">${btn('askok', 'Save name', 'pri')}${btn('close', 'Cancel')}</div>`; $('askv').focus(); $('askv').select(); }
 function say(t) { news({ id: 0, i: 3.5, k: 'god', x: t }); }
 function applyLimits(c) { const l = SIZE_LIMITS[c.size]; c.maxTowns = l[0]; c.maxHerds = l[1]; c.tracked = isPhone() ? Math.round(l[2] * .7 / 50) * 50 : l[2]; }
-document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b) return; const [k, ...a] = b.dataset.act.split(':'); if (ACT[k]) ACT[k](...a); if (b.matches('button') && e.detail) b.blur(); });
+document.addEventListener('click', e => { if (UI.dragged) { UI.dragged = 0; return; } const b = e.target.closest('[data-act]'); if (!b) return; const [k, ...a] = b.dataset.act.split(':'); if (ACT[k]) ACT[k](...a); if (b.matches('button') && e.detail) b.blur(); });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset.in; if (!d) return; const [k, a, b] = d.split(':'), v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value, o = t.parentElement.querySelector('output');
   if (k === 'ui') { UI[a] = v; if (o) o.textContent = v; } else if (k === 'pol') { const n = nation(+a); setPol(n, b, v); if (o) o.textContent = pct(v); }
@@ -56,21 +56,24 @@ document.addEventListener('pointermove', e => { const s = e.target.closest && e.
 // The inspector must not rebuild under a finger that is dragging one of its sliders.
 $('panel').addEventListener('pointerdown', () => { UI.hold = true; }); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { UI.hold = false; });
 
+// A family tree can be dragged with the mouse; touch scrolls it natively.
+let td = null; document.addEventListener('pointerdown', e => { UI.dragged = 0; const t = e.pointerType === 'mouse' && e.target.closest('.tree'); td = t ? { t, x: e.clientX, y: e.clientY, l: t.scrollLeft, p: t.scrollTop } : null; }); document.addEventListener('pointermove', e => { if (!td) return; if (!e.buttons) { td = null; return; } const dx = e.clientX - td.x, dy = e.clientY - td.y; if (Math.hypot(dx, dy) > 5) UI.dragged = 1; td.t.scrollLeft = td.l - dx; td.t.scrollTop = td.p - dy; });
+
 // ---------- using tools on the map ----------
 function useTool(x, y, first_) {
   const t = UI.tool, [k, a] = t.k.split(':'); let msg; if (t.kind === 'paint') { if (k === 'erase') { if (first_) power_('erase', x, y, UI.size); return; } brush(k, k === 'river' ? x : Math.floor(x), k === 'river' ? y : Math.floor(y), UI.size, UI.str, t.arg); return; }
   if (!first_) return; const fx = Math.floor(x), fy = Math.floor(y); if (!inMap(fx, fy)) return;
   if (k === 'tribe') msg = spawnPeople(fx, fy, UI.count); else if (k === 'folk') msg = spawnPeople(fx, fy, 2); else if (k === 'an') msg = spawnAnimals(a, x, y, UI.count); else if (k === 'wx') { if (a === 'clear') { W.wx = W.wx.filter(e => dist(e.x, e.y, x, y) > Math.max(e.r, UI.size)); } else addWx(a, x, y, UI.str, { dis: 1, r: Math.max(a === 'tornado' ? 1 : 3, UI.size) }); }
   else if (k === 'dis') { if (a === 'bolt') smite(fx, fy); else if (a === 'plague') msg = power_('plague', fx, fy, 2); else if (a === 'giant') disaster('meteor', fx, fy, 2.4 * Math.max(1, UI.str)); else disaster(a, fx, fy, UI.str); } else if (k === 'pw') msg = power_(a, fx, fy, UI.size);
-  else if (k === 'st') { const h = pickAt(...toCss(x, y)), o = W.owner[tidx(x, y)], s = h && h.k === 's' ? town(h.id) : o >= 0 ? W.S[o] : null; if (!s) { say('Tap the land of a country'); return; } const n = nation(s.n);
+  else if (k === 'st') { const h = pickAt(...toCss(x, y)), s = h && h.k === 's' ? town(h.id) : holderOf(tidx(x, y)); if (!s) { say('Tap the land of a country'); return; } const n = nation(s.n);
     if (t.two) { if (UI.a === null) { UI.a = a === 'give' ? s.id : n.id; renderTray(); return; } const A = a === 'give' ? null : nation(UI.a), F = UI.a; UI.a = null; renderTray(); if (A && (A === n || A.dead)) { say('Choose two different countries'); return; } if (a === 'war') { const r = relOf(A.id, n.id, true); r.truce = 0; declareWar(A.id, n.id, 'a quarrel sown by heaven'); } else if (a === 'peace') { const r = relOf(A.id, n.id); if (r && r.war) endWar(warById(r.war), null); else say('They are not at war'); } else if (a === 'ally') { const r = relOf(A.id, n.id, true); if (r.war) endWar(warById(r.war), null); r.tr = 2; r.op = 70; r.ten = 0; r.gr = 0; logEv('dip', `${A.n} and ${n.n} form an alliance`, { n: A.id }, 2); } else if (a === 'unite') { for (const q of townsOf(n)) transferTown(q, A.id, 'joins ' + A.n); } else if (a === 'give') { const q = town(F); if (q && !q.dead && q.n !== n.id) { transferTown(q, n.id, 'passes to ' + n.n); logEv('nation', `${q.name} passes to ${n.n}`, { s: q.id, n: n.id }, 2); } } }
     else if (a === 'revolt') NATION_ACTS.find(q => q[0] === 'Trigger a revolution')[1](n); else if (a === 'split') { const ts = townsOf(n); if (ts.length > 1) civilWar(n, null, ts); else msg = 'One town cannot split'; } else if (a === 'tech') NATION_ACTS[0][1](n); else if (a === 'gold') { n.gold += Math.max(100, n.gdp); fxAt('glow', s.x, s.y, 1); } recount(); }
   if (msg) say(msg);
 }
 const toCss = (x, y) => toScreen(x, y).map(v => v / View.dpr);
 function inspectAt(sx, sy) {
-  const h = pickAt(sx, sy), [x, y] = toTile(sx, sy); if (h && h.k === 'x') { const s = town(h.id), p = s && promote(s, chance(.5) ? 1 : 0, 16, 60); if (p) { select('p', p.id); return; } } if (h && h.k !== 'x') { select(h.k, h.id); return; } if (!inMap(Math.floor(x), Math.floor(y))) { View.sel = null; renderPanel(); return; } const i = tidx(x, y), o = W.owner[i];
-  if (o >= 0 && View.s / View.dpr < 9) select('n', W.S[o].n); else select('t', i);
+  const h = pickAt(sx, sy), [x, y] = toTile(sx, sy); if (h && h.k === 'x') { const s = town(h.id), p = s && promote(s, chance(.5) ? 1 : 0, 16, 60); if (p) { select('p', p.id); return; } } if (h && h.k !== 'x') { select(h.k, h.id); return; } if (!inMap(Math.floor(x), Math.floor(y))) { View.sel = null; renderPanel(); return; } const i = tidx(x, y), o = holderOf(i);
+  if (o && !isWater(i) && (View.s / View.dpr < 9 || View.mode === 'nation')) select('n', o.n); else select('t', i);
 }
 
 // ---------- pointer, wheel, keys ----------
@@ -119,7 +122,7 @@ addEventListener('visibilitychange', () => { if (document.hidden && W && C.autos
 
 // ---------- start ----------
 function startWorld(make, text) {
-  $('busytext').textContent = text; $('busy').hidden = false; setTimeout(() => { const old = W; try { onTile = onOwner = null; make(); initView(); fitView(); const s = liveTowns()[0]; if (s) { View.x = s.x + .5; View.y = s.y + 1; View.s = (isPhone() ? 24 : 30) * View.dpr; } $('news').innerHTML = ''; UI.news = []; renderPanel(); hud(); tSave = performance.now(); } catch (e) { W = old; say(e.message || 'That world could not be opened'); if (W) initView(); } $('busy').hidden = true; }, 40);
+  $('busytext').textContent = text; $('busy').hidden = false; setTimeout(() => { const old = W; try { onTile = onOwner = null; make(); initView(); fitView(); const s = liveTowns()[0]; if (s) { View.x = s.x + .5; View.y = s.y + 1; View.s = (isPhone() ? 44 : 56) * View.dpr; } $('news').innerHTML = ''; UI.news = []; renderPanel(); hud(); tSave = performance.now(); } catch (e) { W = old; say(e.message || 'That world could not be opened'); if (W) initView(); } $('busy').hidden = true; }, 40);
 }
 function boot() {
   View.cv = $('view'); View.g = View.cv.getContext('2d', { alpha: false }); resize(); new ResizeObserver(resize).observe(View.cv); buildSprites(); document.querySelectorAll('[data-ic]').forEach(b => { b.innerHTML = iconHtml(b.dataset.ic, 18); }); bindMap(); renderDock(); renderNav(); requestAnimationFrame(frame);

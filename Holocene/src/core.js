@@ -145,6 +145,7 @@ const SCHEMA = [
     B('d_flood', 'Floods', true), B('d_drought', 'Droughts', true), B('d_fire', 'Wildfires', true),
     B('d_tornado', 'Tornadoes', true), B('d_hurricane', 'Hurricanes', true), B('d_blizzard', 'Cold waves', true),
     B('d_heat', 'Heat waves', true), B('d_meteor', 'Meteor impacts', true), B('d_locust', 'Locust swarms', true),
+    R('meteorYr', 'Years between meteor impacts', 2000, 50, 20000, 50, 'An average. Most are small and many fall into the sea; a world-changing one is far rarer.'),
   ]},
   { id: 'ill', name: 'Disease', items: [
     B('disease', 'Epidemics', true), R('disRate', 'Outbreak frequency', 1, 0, 5, .1, '', '×'), R('disLethal', 'Lethality', 1, 0, 3, .1, '', '×'),
@@ -155,6 +156,7 @@ const SCHEMA = [
   ]},
   { id: 'view', name: 'Display', items: [
     B('borders', 'Borders', true), B('labels', 'Place names', true), B('wxFx', 'Weather effects', true), B('lights', 'City lights', true),
+    R('objSize', 'Size of people and buildings', 1, .6, 4, .1, 'At 1 they are small against the land. Higher values are easier to see from afar.', '×'),
     R('crowd', 'People and vehicles shown', 1, 0, 2, .1, '', '×'), B('shake', 'Screen shake', true), B('toasts', 'News pop-ups', true), B('autosave', 'Save automatically', true),
   ]},
 ];

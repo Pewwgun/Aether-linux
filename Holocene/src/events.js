@@ -81,12 +81,20 @@ function disaster(k, x, y, p = 1, by) {
   if (dead >= 1) txt += `, ${fmt(dead)} dead`; if (dead > 1000) im = Math.max(im, 3); else if (dead > 50) im = Math.max(im, 2);
   logEv('dis', txt, ref, im); W.st.disN = (W.st.disN || 0) + 1; return dead;
 }
+// Return periods follow the record: small events are common, great ones rare. Severity has the heavy tail of
+// the Gutenberg-Richter law, so about one event in thirty is severe and one in three hundred catastrophic.
+const severity = () => clamp(.3 * Math.pow(Math.max(rnd(), 1e-4), -.37), .3, 2.4);
 function disastersMonth() {
-  if (!C.disasters || C.disFreq <= 0) return; const a = W.w * W.h / 28672, f = C.disFreq * Math.pow(a, .6) / 12, p = () => C.disPower * (chance(.06) ? rr(1.4, 2.2) : rr(.5, 1.25)), m = monthOf(W.t); const n = W.w * W.h;
-  const spot = (t, k = 60) => { for (let q = 0; q < k; q++) { const i = ri(0, n - 1); if (t(i)) return i; } return -1; }, go = (k, yr, t, pp) => { if (C[DIS[k].c] && chance(yr * f)) { const i = spot(t); if (i >= 0) disaster(k, i % W.w, i / W.w | 0, pp || p()); } }, warm = i => tileTemp(i, W.t);
-  go('quake', .22, i => W.fault[i] > 150); if (C.d_volcano && W.volcs.length && chance(.035 * f * Math.min(4, W.volcs.length))) { const v = pick(W.volcs); if (W.t - v.last > 25 * YEAR || !v.last) disaster('volcano', v.x, v.y, p()); }
-  go('flood', .3, i => W.river[i] > 1 && warm(i) > 0); go('drought', .2, i => !isWater(i) && W.rain[i] < .6 && warm(i) > 12); go('fire', .18, i => W.tree[i] > 120 && warm(i) > 14); go('tornado', .22, i => W.biome[i] === BIO.GRASS && warm(i) > 12); go('hurricane', .2, i => W.biome[i] <= 1 && warm(i) > 20 && m > 4);
-  go('cold', .14, i => !isWater(i) && warm(i) < 2); go('heat', .12 + clamp(W.cl.dT * .03, 0, .3), i => !isWater(i) && warm(i) > 24); go('locust', .07, i => W.use[i] === USE.FARM && warm(i) > 16); go('meteor', .006, () => true, C.disPower * (chance(.06) ? rr(1.6, 2.6) : rr(.5, 1.3)));
+  if (!C.disasters || C.disFreq <= 0) return; const n = W.w * W.h, f = C.disFreq * Math.pow(n / 28672, .5) / 12, m = monthOf(W.t), warm = i => tileTemp(i, W.t);
+  const spot = t => { for (let q = 0; q < 60; q++) { const i = ri(0, n - 1); if (t(i)) return i; } return -1; }, go = (k, yr, t) => { if (C[DIS[k].c] && chance(yr * f)) { const i = spot(t); if (i >= 0) disaster(k, i % W.w, i / W.w | 0, severity() * C.disPower); } }, dry = i => !isWater(i) && W.rain[i] < .6;
+  go('quake', .05, i => W.fault[i] > 150);
+  // A volcano needs generations to recharge; most mountains stay quiet for centuries.
+  if (C.d_volcano && W.volcs.length && chance(.004 * f * Math.min(6, W.volcs.length))) { const v = pick(W.volcs); if (!v.last || W.t - v.last > 120 * YEAR) disaster('volcano', v.x, v.y, severity() * C.disPower); }
+  go('flood', .1, i => W.river[i] > 1 && warm(i) > 0); go('drought', .05, i => dry(i) && warm(i) > 12); go('fire', .08, i => W.tree[i] > 120 && warm(i) > 14 && W.rain[i] < .7); go('tornado', .06, i => W.biome[i] === BIO.GRASS && warm(i) > 12);
+  // Storm seasons: late summer and autumn of each hemisphere.
+  go('hurricane', .09, i => W.biome[i] <= 1 && warm(i) > 22 && ((i / W.w | 0) < W.h / 2 ? m > 5 && m < 11 : m > 10 || m < 4)); go('cold', .04, i => !isWater(i) && warm(i) < 2); go('heat', .03 + clamp(W.cl.dT * .03, 0, .25), i => !isWater(i) && warm(i) > 24); go('locust', .025, i => W.use[i] === USE.FARM && warm(i) > 16);
+  // Impacts strike the whole planet alike, so map size does not change their rate.
+  if (C.d_meteor && chance(C.disFreq / (C.meteorYr * 12))) { const i = ri(0, n - 1); disaster('meteor', i % W.w, i / W.w | 0, Math.min(2.6, severity() * .8 * C.disPower)); }
 }
 
 // ---------- epidemics ----------

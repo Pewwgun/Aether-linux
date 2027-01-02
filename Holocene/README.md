@@ -30,6 +30,9 @@ desktop app.
 - A bounded number of people are individual records. Everyone else lives in age and sex cohorts per settlement, which
   is what lets a world hold millions. `promote()` turns a cohort member into a record with an ancestor and a generation
   gap, so each recorded person leads back to a founder.
+- Land, buildings and people are drawn at separate scales (`BS`, `HS` and their kin), so a town stays small against
+  the land. Building positions in a settlement are stored in building pixels.
+- `claimLand()` derives each country's territory from the tiles its towns work. It is never saved.
 - `advance()` stops at the frame's time budget. A busy world runs slower instead of dropping frames.
 - A new rule belongs in `SCHEMA`; the Rules screen builds its controls from there.
 
