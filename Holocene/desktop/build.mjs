@@ -8,5 +8,5 @@ fs.rmSync(game, { recursive: true, force: true });
 for (const f of ['index.html', 'style.css', 'icon.png', 'src', 'fonts']) fs.cpSync(path.join(here, '..', f), path.join(game, f), { recursive: true });
 await build({
   targets: (win ? Platform.WINDOWS : Platform.LINUX).createTarget(win ? 'portable' : 'AppImage'), publish: 'never', projectDir: here,
-  config: { appId: 'app.holocene', productName: 'Holocene', electronLanguages: ['en-US'], compression: 'normal', files: ['main.js', 'package.json', 'game/**'], directories: { output: 'dist' }, icon: path.join(here, '..', 'icon.png'), win: { artifactName: 'Holocene-${version}-windows.exe' }, portable: { requestExecutionLevel: 'user' }, linux: { category: 'Game', artifactName: 'Holocene-${version}-linux.AppImage' } },
+  config: { publish: null, appId: 'app.holocene', productName: 'Holocene', electronLanguages: ['en-US'], compression: 'normal', files: ['main.js', 'package.json', 'game/**'], directories: { output: 'dist' }, icon: path.join(here, '..', 'icon.png'), win: { artifactName: 'Holocene-${version}-windows.exe' }, portable: { requestExecutionLevel: 'user' }, linux: { category: 'Game', artifactName: 'Holocene-${version}-linux.AppImage' } },
 });
