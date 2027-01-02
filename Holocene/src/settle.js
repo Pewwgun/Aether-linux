@@ -36,12 +36,13 @@ function siteScore(i) {
   return v + (W.river[i] ? .5 : 0);
 }
 function farFromTowns(x, y, min) { for (const s of W.S) if (!s.dead && Math.abs(s.x - x) < min && Math.abs(s.y - y) < min && dist(s.x, s.y, x, y) < min) return false; return true; }
-function findSite(x, y, rad, naval, gap = 6, tries = 34) {
+function findSite(x, y, rad, naval, gap = 6, tries = 34, frontier = 0) {
   const home = W.land[tidx(x, y)]; let best = -1, bv = .9;
   for (let k = 0; k < tries; k++) {
     const a = rnd() * 6.283, r = gap + rnd() * rad, tx = Math.round(x + Math.cos(a) * r), ty = Math.round(y + Math.sin(a) * r); if (!inMap(tx, ty)) continue;
     const i = ty * W.w + tx, sc = siteScore(i); if (sc < 0) continue; if (W.land[i] !== home && (naval < 1 || waterOnLine(x, y, tx, ty) > naval * 9)) continue;
-    const v = sc - r / rad * .8; if (v > bv && farFromTowns(tx, ty, gap)) { bv = v; best = i; }
+    // Colonists favour open country: land no town works, a fair way from every neighbour.
+    let v = sc - r / rad * .8; if (frontier && v > bv - .7) { let d = 1e9; for (const t of W.S) if (!t.dead) d = Math.min(d, (t.x - tx) ** 2 + (t.y - ty) ** 2); v += W.owner[i] < 0 ? .25 + clamp((Math.sqrt(d) - gap) / 9, 0, 1) * .45 : -.3; } if (v > bv && farFromTowns(tx, ty, gap)) { bv = v; best = i; }
   }
   return best;
 }
@@ -149,7 +150,7 @@ function landUse(s, n, need, farm, farms, yld) {
 }
 const d2 = (s, i) => { const x = i % W.w - s.x, y = (i / W.w | 0) - s.y; return x * x + y * y; };
 function growTerritory(s, n) {
-  const e = n.era, lim = Math.min(ERAS[e].area, 9 + s.pop / (e < 1 ? 7 : n.yield * .33)); let add = s.tiles.length < lim ? Math.min(5, Math.ceil((lim - s.tiles.length) / 4)) : 0;
+  const e = n.era, lim = Math.min(ERAS[e].area, 9 + s.pop / (e < 1 ? 7 : n.yield * .33)); let add = s.tiles.length < lim ? Math.min(Math.round(5 + 3 * C.expansion), Math.ceil((lim - s.tiles.length) / 3)) : 0;
   if (!add) return; const c = new Map();
   for (const i of s.tiles) { const x = i % W.w, y = i / W.w | 0; for (let d = 0; d < 4; d++) { const a = x + DX[d], b = y + DY[d]; if (!inMap(a, b)) continue; const j = b * W.w + a; if (W.owner[j] === s.id || isWater(j) || c.has(j)) continue;
     const o = W.owner[j]; if (o >= 0) { const os = W.S[o]; if (os.n === s.n ? os.tiles.length < 30 : !C.conquest || n.str * Math.sqrt(s.pop) < 2.5 * nation(os.n).str * Math.sqrt(os.pop) || !chance(.06)) continue; if (d2(os, j) < 6) continue; if (os.n !== s.n) { const r = relOf(s.n, os.n); if (r) r.ten = Math.min(100, r.ten + 1.5); } }
@@ -193,9 +194,9 @@ function migration(s, n) {
   const g = takePeople(s, f, true); if (!g.pop) return; addPeople(best, g, `Moved to ${best.name}`);
 }
 function settlers(s, n, ER) {
-  const towns = W.nTowns || 0; if (towns >= C.maxTowns * Math.min(1, .3 + n.era * .14) || s.pop < ER.split * rr(.8, 1.3) || s.siege) return;
-  const press = clamp(1.25 - s.fr, 0, .6) + clamp(s.pop / (s.K || 1) - .7, 0, 1) * .3, p = (.02 + press * .3) * C.migRate; if (!chance(p)) return;
-  const spot = findSite(s.x, s.y, ER.rad, n.fx.naval, 6); if (spot < 0) return;
+  const towns = W.nTowns || 0; if (towns >= C.maxTowns * Math.min(1, .6 + n.era * .1) || C.expansion <= 0 || s.siege || s.pop < ER.split * rr(.5, 1.1) / Math.sqrt(clamp(C.expansion, .5, 2))) return;
+  const press = clamp(1.25 - s.fr, 0, .6) + clamp(s.pop / (s.K || 1) - .7, 0, 1) * .3, p = (.05 + press * .35) * C.migRate * C.expansion; if (!chance(p)) return;
+  const spot = findSite(s.x, s.y, ER.rad, n.fx.naval, 6, 60, 1); if (spot < 0) return;
   const g = takePeople(s, clamp(ER.split * rr(.3, .45) / s.pop, .04, .45), true); if (g.pop < 6) { addPeople(s, g); return; }
   sendGroup('settlers', s, spot % W.w, spot / W.w | 0, g, {});
 }

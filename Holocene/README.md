@@ -18,6 +18,7 @@ desktop app.
 | `src/events.js`, `src/powers.js` | Weather, disasters, epidemics; the player's tools and undo |
 | `src/sim.js` | The clock (`advance`), world statistics, save and load |
 | `src/sprites.js`, `src/render.js` | Drawn pixel art, flags, the map view |
+| `src/tree.js` | The world family tree: layout, drawing and input |
 | `src/ui.js`, `src/main.js` | Panels and screens; input, frame loop, storage |
 | `android/`, `desktop/` | The two app shells; each copies the page above at build time |
 | `tests/` | Headless simulation tests |

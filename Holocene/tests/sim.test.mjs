@@ -45,3 +45,12 @@ test('countries hold connected land beyond the fields they work', () => {
 test('meteors are rare on every map size', () => {
   for (const size of ['small', 'giant']) { const r = world({ size, tribes: 0, wild0: 0 }); r('globalThis.hits=0;{const d=disaster;disaster=(k,...a)=>{if(k==="meteor")hits++;}};for(let i=0;i<20000*12;i++){W.t+=30.4;disastersMonth()}'); const h = r('hits'); assert.ok(h >= 2 && h <= 25, `${size}: ${h} in 20,000 years`); }
 });
+test('countries spread over open land', () => {
+  const r = world({ size: 'small' }, 200), share = r('claimLand(),CLAIM.reduce((a,v)=>a+(v>=0?1:0),0)/W.biome.reduce((a,b,i)=>a+(isWater(i)?0:1),0)'); assert.ok(share > .25, `holds ${share}`);
+  const still = world({ size: 'small', expansion: 0 }, 60); assert.equal(still('W.movers.filter(m=>m.k==="settlers").length'), 0);
+});
+test('the world family tree places every recorded person once, below their parents, without overlap', () => {
+  const r = world({ size: 'small' }, 150); r('buildWorldTree()'); assert.equal(r('WT.nodes.length'), r('W.P.size'));
+  assert.equal(r('WT.nodes.filter(o=>o.par.some(q=>q.y+WT_H>o.y)).length'), 0); assert.equal(r('WT.nodes.filter(o=>o.par.length!==[o.p.fa,o.p.mo].filter(i=>W.P.has(i)).length).length'), 0);
+  assert.equal(r('{const a=[...WT.nodes].sort((a,b)=>a.y-b.y);let n=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length&&a[j].y<a[i].y+WT_H-.01;j++)if(Math.abs(a[i].x-a[j].x)<WT_W-.01)n++;n}'), 0);
+});

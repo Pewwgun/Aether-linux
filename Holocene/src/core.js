@@ -94,7 +94,7 @@ const SCHEMA = [
     R('lifespan', 'Natural lifespan', 1, .5, 3, .05, '', '×'),
     R('capacity', 'Carrying capacity', 1, .2, 5, .1, 'People each tile can feed.', '×'),
     B('transition', 'Demographic transition', true, 'Educated, urban societies choose smaller families.'),
-    B('migrate', 'Migration', true), R('migRate', 'Migration rate', 1, 0, 3, .1, '', '×'),
+    B('migrate', 'Migration', true), R('expansion', 'Drive to settle new land', 1, 0, 3, .1, 'How eagerly countries send settlers into unclaimed country.', '×'), R('migRate', 'Migration rate', 1, 0, 3, .1, '', '×'),
   ]},
   { id: 'evo', name: 'Heredity and evolution', items: [
     B('genes', 'Inherited traits', true, 'Children take after their parents; selection shifts whole peoples.'),

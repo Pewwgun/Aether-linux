@@ -229,7 +229,7 @@ function pushSeries(st, row) { if (((st.k = (st.k || 0) + 1) % st.every)) return
 // Towns only list the tiles they work. A country also holds the land around and between them: each claim
 // spreads from worked land, and mountains, rivers and deserts slow it, so borders settle along them.
 // Derived from the map, never saved. CLAIM[tile] is the id of the holding town, or -1.
-let CLAIM = new Int32Array(0); const REACH = [4, 6, 9, 14, 18, 26, 44, 70, 90, 110];
+let CLAIM = new Int32Array(0); const REACH = [7, 10, 14, 20, 26, 36, 54, 78, 96, 110];
 function claimLand() {
   const n = W.w * W.h, w = W.w, c = CLAIM.length === n ? CLAIM : (CLAIM = new Int32Array(n)), Q = Array.from({ length: 118 }, () => []), cost = new Uint8Array(n).fill(255);
   for (let i = 0; i < n; i++) { const o = W.owner[i]; if (o >= 0 && !isWater(i) && W.S[o] && !W.S[o].dead) { c[i] = o; cost[i] = 0; } else c[i] = -1; }

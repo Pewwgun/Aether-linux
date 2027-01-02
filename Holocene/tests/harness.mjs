@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
-export const SIM = ['core', 'world', 'tech', 'people', 'settle', 'ecology', 'nation', 'war', 'events', 'sim', 'powers'];
+export const SIM = ['core', 'world', 'tech', 'people', 'settle', 'ecology', 'nation', 'war', 'events', 'sim', 'powers', 'tree'];
 export function load() {
   const src = SIM.filter(f => fs.existsSync(path.join(dir, f + '.js'))).map(f => fs.readFileSync(path.join(dir, f + '.js'), 'utf8')).join('\n');
   const ctx = vm.createContext({ console, btoa, atob, performance });
