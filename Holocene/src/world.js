@@ -224,9 +224,9 @@ function climateMonth() {
 }
 // One twelfth of the map each month: vegetation, biome drift, tile effects and land use.
 let _rowC = null;
-function tilesMonth(m) {
+function tilesMonth(m, y0 = 0, y1 = W.h) {
   const { w, h } = W; if (!_rowC || _rowC.w !== W) _rowC = { w: W, t: new Float32Array(h).fill(99), s: new Float32Array(h) };
-  for (let y = m; y < h; y += 12) {
+  for (let y = m; y < y1; y += 12) { if (y < y0) continue;
     // Biomes are only reconsidered once the climate has moved noticeably since the last look.
     const moved = Math.abs(W.cl.dT - _rowC.t[y]) > .2 || Math.abs(W.cl.sea - _rowC.s[y]) > .0008; if (moved) { _rowC.t[y] = W.cl.dT; _rowC.s[y] = W.cl.sea; }
     tileRow(y, w, moved);

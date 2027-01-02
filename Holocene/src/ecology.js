@@ -75,13 +75,17 @@ function herdsMonth() {
     h.n += rround(b) - rround(d);
     // Stragglers from beyond the herd keep tiny groups alive while the land still suits them.
     if (h.n < sp.grp * (sp.eats ? .45 : .15) && h.en > (sp.eats ? .3 : .45) && chance(.1 * M)) h.n += 1;
-    if (sp.danger && W.owner[i] >= 0 && C.hunting && chance(.01 * sp.danger)) { const s = W.S[W.owner[i]], v = person(pick(s.ids)); if (v && ageOf(v) > 7 && !v.immortal && chance(.35)) { kill(v, 'hunt', `after an attack by ${sp.pl.toLowerCase()}`); logEv('wild', `${v.n} ${v.sn} of ${s.name} is killed by ${sp.pl.toLowerCase()}`, { s: s.id, p: v.id }, 1); } }
+    if (sp.danger && W.owner[i] >= 0 && C.hunting && chance(.01 * sp.danger)) mauled(h.k, W.owner[i]);
     if (h.n < 1) { need = true; continue; }
     if (h.n > sp.grp && W.herds.length < C.maxHerds) { const k = Math.floor(h.n * rr(.35, .5)); h.n -= k; const c = newHerd(h.k, clamp(h.x + rr(-2, 2), 0, W.w - 1), clamp(h.y + rr(-2, 2), 0, W.h - 1), k, h); if (isWater(tidx(c.x, c.y)) !== !!sp.sea) { c.x = h.x; c.y = h.y; } }
     else if (h.n < sp.grp * .12) for (const q of W.herds) if (q !== h && q.k === h.k && q.n > 0 && q.n < sp.grp * .7 && dist(q.x, q.y, h.x, h.y) < 7) { q.n += h.n; h.n = 0; need = true; break; }
     cnt[h.k] = (cnt[h.k] || 0) + h.n;
   }
   if (need) W.herds = W.herds.filter(h => h.n >= 1);
+  census(cnt);
+}
+function mauled(k, sid) { const s = W.S[sid], sp = SP[k]; if (!s || s.dead) return; const v = person(pick(s.ids)); if (v && ageOf(v) > 7 && !v.immortal && chance(.35)) { kill(v, 'hunt', `after an attack by ${sp.pl.toLowerCase()}`); logEv('wild', `${v.n} ${v.sn} of ${s.name} is killed by ${sp.pl.toLowerCase()}`, { s: s.id, p: v.id }, 1); } }
+function census(cnt) {
   for (const sp of SPECIES) { const a = W.fauna ? W.fauna[sp.k] : 0; if (a > 0 && !cnt[sp.k]) { W.st.extinct.push([sp.k, W.t]); logEv('wild', `The last wild ${sp.pl.toLowerCase().replace('wild ', '')} are gone`, {}, 3); } }
   W.fauna = cnt;
 }

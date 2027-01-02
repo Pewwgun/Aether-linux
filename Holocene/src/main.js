@@ -39,6 +39,8 @@ const ACT = {
   export() { const name = `${W.name}-${yearOf(W.t)}.holocene`, d = saveWorld(); if (window.Android) { window.Android.exportFile(name, d); return; } const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([d], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); },
   askok() { const v = $('askv').value.trim().slice(0, 24), f = UI.askf; closeScreen(); if (v && f) f(v); },
 };
+// These change the world, which must be here and not on its thread.
+for (const k of ['undo', 'act', 'flag', 'setgov', 'rename', 'herd', 'army', 'endwar', 'defaults', 'askok', 'begin', 'load']) { const f = ACT[k]; ACT[k] = (...a) => { bringHome(); return f(...a); }; }
 const canExport = () => true;
 function ask(t, v, f) { UI.askf = f; UI.screen = 'ask'; $('screen').hidden = false; $('stitle').textContent = t; $('sbody').innerHTML = `<input type="text" id="askv" maxlength="24" value="${esc(v)}"><div class="btns">${btn('askok', 'Save name', 'pri')}${btn('close', 'Cancel')}</div>`; $('askv').focus(); $('askv').select(); }
 function say(t) { news({ id: 0, i: 3.5, k: 'god', x: t }); }
@@ -46,8 +48,8 @@ function applyLimits(c) { const l = SIZE_LIMITS[c.size]; c.maxTowns = l[0]; c.ma
 document.addEventListener('click', e => { if (UI.dragged) { UI.dragged = 0; return; } const b = e.target.closest('[data-act]'); if (!b) return; const [k, ...a] = b.dataset.act.split(':'); if (ACT[k]) ACT[k](...a); if (b.matches('button') && e.detail) b.blur(); });
 document.addEventListener('input', e => {
   const t = e.target, d = t.dataset.in; if (!d) return; const [k, a, b] = d.split(':'), v = t.type === 'checkbox' ? t.checked : t.type === 'range' ? +t.value : t.value, o = t.parentElement.querySelector('output');
-  if (k === 'ui') { UI[a] = v; if (o) o.textContent = v; } else if (k === 'pol') { const n = nation(+a); setPol(n, b, v); if (o) o.textContent = pct(v); }
-  else if (k === 'cfg') { const it = CFG_ITEMS.find(i => i.k === a), c = UI.cfg || C; c[a] = v; if (o) o.textContent = v + (it.unit || ''); if (UI.cfg) { if (a === 'size') applyLimits(c); clearTimeout(UI.pt); UI.pt = setTimeout(drawPreview, 260); } else { store('rules', C); if (a === 'borders' || a === 'labels') ovDirty.fill(1); } }
+  if (k === 'ui') { UI[a] = v; if (o) o.textContent = v; } else if (k === 'pol') { bringHome(); const n = nation(+a); setPol(n, b, v); if (o) o.textContent = pct(v); }
+  else if (k === 'cfg') { bringHome(); const it = CFG_ITEMS.find(i => i.k === a), c = UI.cfg || C; c[a] = v; if (o) o.textContent = v + (it.unit || ''); if (UI.cfg) { if (a === 'size') applyLimits(c); clearTimeout(UI.pt); UI.pt = setTimeout(drawPreview, 260); } else { store('rules', C); if (a === 'borders' || a === 'labels') ovDirty.fill(1); } }
   else if (k === 'seed') { UI.cfg.seed = v; clearTimeout(UI.pt); UI.pt = setTimeout(drawPreview, 400); } else if (k === 'wq') { const q = v.trim().toLowerCase(); clearTimeout(UI.qt); UI.qt = setTimeout(() => { let b = null; if (q.length > 1) for (const o of WT.nodes) { const m = (o.p.n + ' ' + o.p.sn).toLowerCase(), r = (m.startsWith(q) ? 1000 : m.includes(q) ? 500 : 0) + (m.startsWith(q) || m.includes(q) ? o.p.f : 0); if (r && (!b || r > b[0])) b = [r, o.p.id]; } pickWT(b ? b[1] : 0, 1); drawWT(); }, 250); } else if (k === 'q') { UI.q = v; clearTimeout(UI.qt); UI.qt = setTimeout(() => { openScreen(UI.screen, 1); const q = $('q'); if (q) { q.focus(); q.setSelectionRange(99, 99); } }, 220); }
 });
 document.addEventListener('toggle', e => { const g = e.target.dataset && e.target.dataset.g; if (g) { UI.open = UI.open || { pop: 1 }; UI.open[g] = e.target.open; } }, true);
@@ -72,7 +74,7 @@ function useTool(x, y, first_) {
 }
 const toCss = (x, y) => toScreen(x, y).map(v => v / View.dpr);
 function inspectAt(sx, sy) {
-  const h = pickAt(sx, sy), [x, y] = toTile(sx, sy); if (h && h.k === 'x') { const s = town(h.id), p = s && promote(s, chance(.5) ? 1 : 0, 16, 60); if (p) { select('p', p.id); return; } } if (h && h.k !== 'x') { select(h.k, h.id); return; } if (!inMap(Math.floor(x), Math.floor(y))) { View.sel = null; renderPanel(); return; } const i = tidx(x, y), o = holderOf(i);
+  const h = pickAt(sx, sy), [x, y] = toTile(sx, sy); if (h && h.k === 'x') { bringHome(); const s = town(h.id), p = s && promote(s, chance(.5) ? 1 : 0, 16, 60); if (p) { select('p', p.id); return; } } if (h && h.k !== 'x') { select(h.k, h.id); return; } if (!inMap(Math.floor(x), Math.floor(y))) { View.sel = null; renderPanel(); return; } const i = tidx(x, y), o = holderOf(i);
   if (o && !isWater(i) && (View.s / View.dpr < 9 || View.mode === 'nation')) select('n', o.n); else select('t', i);
 }
 
@@ -90,7 +92,7 @@ function bindMap() {
   const up = e => { if (!pts.delete(e.pointerId)) return; if (!drag) return; if (drag.pinch) { if (!pts.size) drag = null; return; } if (drag.tool) { if (drag.wait && e.type === 'pointerup') startStroke(drag.sx, drag.sy); endStroke(); } else if (!drag.moved && e.type === 'pointerup' && e.button === 0) inspectAt(e.clientX, e.clientY); if (e.pointerType === 'touch') View.cursor = null; drag = null; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', () => { if (!drag) View.cursor = null; });
   const mm = $('minimap'), mv = e => { const r = mm.getBoundingClientRect(); View.x = (e.clientX - r.left) / r.width * W.w; View.y = (e.clientY - r.top) / r.height * W.h; View.follow = null; clampView(); }; mm.addEventListener('pointerdown', e => { mm.setPointerCapture(e.pointerId); mv(e); }); mm.addEventListener('pointermove', e => { if (e.buttons) mv(e); });
 }
-function startStroke(sx, sy) { drag.on = 1; if (UI.tool.kind === 'paint' && UI.tool.k !== 'erase') beginEdit(); const [x, y] = toTile(sx, sy); drag.tx = x; drag.ty = y; useTool(x, y, true); }
+function startStroke(sx, sy) { bringHome(); drag.on = 1; if (UI.tool.kind === 'paint' && UI.tool.k !== 'erase') beginEdit(); const [x, y] = toTile(sx, sy); drag.tx = x; drag.ty = y; useTool(x, y, true); }
 function stroke(sx, sy) { const [x, y] = toTile(sx, sy), d = dist(x, y, drag.tx, drag.ty), st = Math.max(.7, UI.size * .5); if (d < st) return; const n = Math.ceil(d / st); for (let i = 1; i <= Math.min(n, 30); i++) useTool(lerp(drag.tx, x, i / Math.min(n, 30)), lerp(drag.ty, y, i / Math.min(n, 30)), false); drag.tx = x; drag.ty = y; }
 function endStroke() { if (drag.on && Undo.cur) endEdit(); drag.on = 0; }
 const held = new Set();
@@ -105,7 +107,7 @@ let last = 0, tUi = 0, tMini = 0, tSave = 0, simAcc = 0, effT = 0;
 function frame(now) {
   requestAnimationFrame(frame); if (!W) return; const dt = Math.min(.1, (now - last) / 1000 || .016); last = now; View.fps = lerp(View.fps, 1 / Math.max(.001, dt), .05);
   if (held.size) { const v = 620 * View.dpr / View.s * dt; if (held.has('w') || held.has('arrowup')) View.y -= v; if (held.has('s') || held.has('arrowdown')) View.y += v; if (held.has('a') || held.has('arrowleft')) View.x -= v; if (held.has('d') || held.has('arrowright')) View.x += v; View.follow = null; clampView(); }
-  const busy = drag && drag.tool && drag.on; if (!Speed.paused && !busy && UI.screen !== 'newg') { const t0 = performance.now(), cores = navigator.hardwareConcurrency || 4, ms = C.budget === 'low' ? 6 : C.budget === 'high' ? 34 : isPhone() ? 11 : cores >= 8 ? 20 : 15; const did = advance(Math.min(Speed.days * dt, 365), t0 + ms, () => performance.now()); simAcc += did; } effT += dt; if (effT > .5) { Speed.eff = lerp(Speed.eff, simAcc / effT, .5); simAcc = effT = 0; }
+  const busy = drag && drag.tool && drag.on, go = !Speed.paused && !busy && UI.screen !== 'newg'; if (lendWorld(go && Speed.days >= 1825 && UI.screen !== 'ask', Speed.days, C.budget === 'low' ? 24 : C.budget === 'high' || !isPhone() ? 0 : 4)) { simAcc += TH.moved; TH.moved = 0; } else if (go) { const t0 = performance.now(), cores = navigator.hardwareConcurrency || 4, ms = C.budget === 'low' ? 6 : C.budget === 'high' ? 34 : isPhone() ? 11 : cores >= 8 ? 20 : 15; const did = advance(Math.min(Speed.days * dt, 7300), t0 + ms, () => performance.now()); simAcc += did; } effT += dt; if (effT > .5) { Speed.eff = lerp(Speed.eff, simAcc / effT, .5); simAcc = effT = 0; }
   draw(dt);
   if (now - tUi > 400) { tUi = now; hud(); renderPanel(); refreshTints(); UI.news = UI.news.filter(n => now - n.at < 6500 || (n.el.remove(), false)); } if (now - tMini > 900) { tMini = now; if (!isPhone()) miniMap(); } if (C.autosave && now - tSave > 240000) { tSave = now; saveSlot(true).catch(() => { }); }
 }
@@ -118,13 +120,13 @@ const dbGet = id => tx('readonly', t => t.objectStore('data').get(id)), dbDel = 
 function listSaves() { return tx('readonly', t => t.objectStore('meta').getAll()).then(l => { UI.saves = l.sort((a, b) => b.at - a.at); }, () => { UI.saves = []; }); }
 function saveSlot(auto) { if (!W) return Promise.resolve(); const id = auto ? 'auto' : 'w' + Date.now(), m = { id, name: W.name, year: yearOf(W.t), pop: W.pop, at: Date.now(), auto }, data = saveWorld(); return tx('readwrite', t => { t.objectStore('data').put({ id, data }); t.objectStore('meta').put(m); }); }
 function store(k, v) { try { localStorage.setItem('holocene.' + k, JSON.stringify(v)); } catch { /* storage may be blocked; the session still works */ } }
-addEventListener('visibilitychange', () => { if (document.hidden && W && C.autosave) saveSlot(true).catch(() => { }); });
+addEventListener('visibilitychange', () => { if (document.hidden) bringHome(0); if (document.hidden && W && C.autosave) saveSlot(true).catch(() => { }); });
 
 // ---------- start ----------
 function startWorld(make, text) {
-  $('busytext').textContent = text; $('busy').hidden = false; setTimeout(() => { const old = W; try { onTile = onOwner = null; make(); initView(); fitView(); const s = liveTowns()[0]; if (s) { View.x = s.x + .5; View.y = s.y + 1; View.s = (isPhone() ? 44 : 56) * View.dpr; } $('news').innerHTML = ''; UI.news = []; renderPanel(); hud(); tSave = performance.now(); } catch (e) { W = old; say(e.message || 'That world could not be opened'); if (W) initView(); } $('busy').hidden = true; }, 40);
+  bringHome(); $('busytext').textContent = text; $('busy').hidden = false; setTimeout(() => { bringHome(); const old = W; try { onTile = onOwner = null; make(); initView(); fitView(); const s = liveTowns()[0]; if (s) { View.x = s.x + .5; View.y = s.y + 1; View.s = (isPhone() ? 44 : 56) * View.dpr; } $('news').innerHTML = ''; UI.news = []; renderPanel(); hud(); tSave = performance.now(); } catch (e) { W = old; say(e.message || 'That world could not be opened'); if (W) initView(); } $('busy').hidden = true; }, 40);
 }
-function boot() {
+function boot() { startThreads();
   View.cv = $('view'); View.g = View.cv.getContext('2d', { alpha: false }); resize(); new ResizeObserver(resize).observe(View.cv); buildSprites(); document.querySelectorAll('[data-ic]').forEach(b => { b.innerHTML = iconHtml(b.dataset.ic, 18); }); bindMap(); renderDock(); renderNav(); requestAnimationFrame(frame);
   listSaves().then(() => { const a = (UI.saves || []).find(s => s.id === 'auto'); if (a) dbGet('auto').then(r => startWorld(() => loadWorld(r.data), 'Returning to ' + a.name), fresh); else fresh(); });
 }

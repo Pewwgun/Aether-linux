@@ -18,6 +18,8 @@ desktop app.
 | `src/events.js`, `src/powers.js` | Weather, disasters, epidemics; the player's tools and undo |
 | `src/sim.js` | The clock (`advance`), world statistics, save and load |
 | `src/sprites.js`, `src/render.js` | Drawn pixel art, flags, the map view |
+| `src/threads.js`, `src/worker.js` | The world on its own thread at fast speeds, and the page's copy of it |
+| `src/nature.js` | Herds, plants and soil on further threads beneath that one |
 | `src/tree.js` | The world family tree: layout, drawing and input |
 | `src/ui.js`, `src/main.js` | Panels and screens; input, frame loop, storage |
 | `android/`, `desktop/` | The two app shells; each copies the page above at build time |
@@ -27,7 +29,9 @@ desktop app.
 
 - The scripts are classic scripts that share one scope and load in the order listed in `index.html`. `W` is the live
   world and holds only plain data, so a save is a serialisation of it. `C` is the active configuration.
-- Only `rnd()` may decide what happens in the world; visuals use `hash()`. The same seed therefore repeats a history.
+- Only `rnd()` may decide what happens in the world; visuals use `hash()`. The same seed therefore repeats a history,
+  except at 5 years a second and faster with `threads` on, where the moment nature's answers arrive depends on the machine.
+- Code on the page that changes the world calls `bringHome()` first, because at fast speeds the world runs elsewhere.
 - A bounded number of people are individual records. Everyone else lives in age and sex cohorts per settlement, which
   is what lets a world hold millions. `promote()` turns a cohort member into a record with an ancestor and a generation
   gap, so each recorded person leads back to a founder.

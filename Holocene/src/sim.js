@@ -2,10 +2,11 @@
 // The clock. Fast systems advance in day steps of varying length, demography and politics in
 // months, each settlement and state once a year on its own month, which spreads the load evenly.
 
+let natureAway = false; // herds and plants are on other threads (nature.js) and must not be advanced here
 let coarse = false; // set while months are taken in one stride, so herds may update in turns
-function simDay(dt) { weatherDay(dt); if (C.wild) herdsDay(dt); moversDay(dt); firesDay(dt); }
+function simDay(dt) { weatherDay(dt); if (C.wild && !natureAway) herdsDay(dt); moversDay(dt); firesDay(dt); }
 function simMonth(m) {
-  climateMonth(); tilesMonth(m); herdsMonth(); disastersMonth(); epidemicsMonth(); if (C.war) warsMonth(); else for (const w of W.wars) if (!w.end) endWar(w, null);
+  climateMonth(); if (!natureAway) { tilesMonth(m); herdsMonth(); } disastersMonth(); epidemicsMonth(); if (C.war) warsMonth(); else for (const w of W.wars) if (!w.end) endWar(w, null);
   for (const s of W.S) if (!s.dead) { const n = nation(s.n), due = []; for (let i = 0; i < s.ids.length; i++) if (s.ids[i] % 12 === m) due.push(s.ids[i]); for (const id of due) { const p = person(id); if (p && p.dd === undefined && p.s === s.id) personYear(p, s, n); } }
   for (const s of W.S.slice()) if (!s.dead && s.id % 12 === m) townYear(s);
   for (const n of W.N.slice()) if (!n.dead && n.id % 12 === m) nationYear(n);

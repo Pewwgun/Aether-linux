@@ -151,7 +151,7 @@ const SCHEMA = [
     B('disease', 'Epidemics', true), R('disRate', 'Outbreak frequency', 1, 0, 5, .1, '', '×'), R('disLethal', 'Lethality', 1, 0, 3, .1, '', '×'),
   ]},
   { id: 'cplx', name: 'Simulation complexity', items: [
-    R('tracked', 'Individually simulated people', 900, 100, 4000, 50, 'Everyone beyond this lives in age cohorts that remember their ancestry.'),
+    B('threads', 'Use extra processor cores', true, 'Runs the world on its own threads from 5 years a second upwards.'), R('tracked', 'Individually simulated people', 900, 100, 4000, 50, 'Everyone beyond this lives in age cohorts that remember their ancestry.'),
     R('maxTowns', 'Settlement limit', 220, 20, 500, 10), R('maxNations', 'Nation limit', 48, 2, 90, 1), R('maxHerds', 'Herd limit', 260, 20, 700, 10),
   ]},
   { id: 'view', name: 'Display', items: [

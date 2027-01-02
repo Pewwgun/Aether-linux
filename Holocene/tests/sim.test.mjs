@@ -54,3 +54,19 @@ test('the world family tree places every recorded person once, below their paren
   assert.equal(r('WT.nodes.filter(o=>o.par.some(q=>q.y+WT_H>o.y)).length'), 0); assert.equal(r('WT.nodes.filter(o=>o.par.length!==[o.p.fa,o.p.mo].filter(i=>W.P.has(i)).length).length'), 0);
   assert.equal(r('{const a=[...WT.nodes].sort((a,b)=>a.y-b.y);let n=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length&&a[j].y<a[i].y+WT_H-.01;j++)if(Math.abs(a[i].x-a[j].x)<WT_W-.01)n++;n}'), 0);
 });
+test('nature run on other threads matches nature run in place, and keeps what happened meanwhile', () => {
+  const pair = threads => {
+    const page = world({ size: 'small' }, 20), N = threads ? 3 : 1, hands = Array.from({ length: N }, () => { const r = load(); r('natureAlone()'); return r; });
+    if (!threads) { page('for(let i=0;i<40;i++)advance(365)'); return page; }
+    page('globalThis.Q=[];NAT.ws=Array.from({length:' + N + '},(_,k)=>({postMessage:m=>Q.push([k,structuredClone_(m)])}));NAT.ready=' + N + ';globalThis.structuredClone_=m=>m');
+    for (let y = 0; y < 40; y++) { page('natureStep(true)'); const at = page('Q.splice(0)'); page('advance(365)'); for (const [k, m] of at) { hands[k]('0'); const r = hands[k]('natureJob')(structuredClone(m)); r.job = m.job; page('natureBack')(structuredClone(r)); } }
+    return page;
+  };
+  const sum = r => ({ veg: r('W.veg.reduce((a,v)=>a+v,0)/W.veg.length'), tree: r('W.tree.reduce((a,v)=>a+v,0)/W.tree.length'), herds: r('W.herds.reduce((a,h)=>a+h.n*SP[h.k].food,0)'), ids: r('new Set(W.herds.map(h=>h.id)).size===W.herds.length&&W.herds.every(h=>h.id>=0&&h.n>=1&&!(h.pa<0))') });
+  const a = sum(pair(false)), b = sum(pair(true)); assert.ok(b.ids); for (const k of ['veg', 'tree']) assert.ok(Math.abs(a[k] / b[k] - 1) < .1, `${k} ${a[k]} ${b[k]}`); assert.ok(b.herds / a.herds > .5 && b.herds / a.herds < 2, `herds ${a.herds} ${b.herds}`);
+});
+test('a world lent to another thread comes back whole, picture by picture', () => {
+  const page = world({ size: 'small' }, 60), host = load(), give = structuredClone({ w: page('W'), c: page('C'), rs: page('_rs') }); host('globalThis.take=m=>{W=m.w;C=m.c;_rs=m.rs;globalThis.marks=new Map([...W.P.values()].map(p=>[p.id,personMark(p)]))}'); host('take')(give);
+  for (let k = 0; k < 6; k++) { host('for(let i=0;i<25;i++)advance(365)'); page('showPicture')(structuredClone(host('takePicture(marks)')[0])); assert.ok(page('saveWorld()') === host('saveWorld()'), 'picture ' + k); }
+  page('advance(3650)'); assert.ok(page('W.pop') > 0);
+});
