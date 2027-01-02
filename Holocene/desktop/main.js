@@ -1,6 +1,6 @@
 'use strict';
 // A plain window around the game. The page has no Node access and never opens the network.
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -12,6 +12,8 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
+    // The session would otherwise fetch a spelling dictionary before the window's own setting counts.
+    session.defaultSession.setSpellCheckerEnabled(false); session.defaultSession.setSpellCheckerLanguages([]);
     win = new BrowserWindow({ width: 1360, height: 840, minWidth: 380, minHeight: 480, backgroundColor: '#183858', title: 'Holocene', icon: path.join(path.dirname(game), 'icon.png'), show: false, webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false, backgroundThrottling: false } });
     win.once('ready-to-show', () => { win.maximize(); win.show(); });
     win.webContents.on('before-input-event', (e, k) => { if (k.type === 'keyDown' && k.key === 'F11') win.setFullScreen(!win.isFullScreen()); if (k.type === 'keyDown' && k.key === 'F12' && !app.isPackaged) win.webContents.openDevTools(); });
